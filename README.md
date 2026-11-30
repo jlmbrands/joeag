@@ -1,5 +1,21 @@
 # joe.ag
 
+A departures board. Each flight is a site Joseph built. The tiles flip in on load, the clock runs on Central time, and MaroonMap keeps getting called.
+
+```
+public/index.html    the board; edit the flights here
+public/styles.css    the look (tiles shrink on tablet, rows stack on phones)
+public/board.js      split-flap tiles, the clock, the boarding call; works without it as plain text
+public/favicon.svg   the plane
+public/town/         the old voxel town, still served at joe.ag/town/ (not linked)
+```
+
+To add a flight, copy an `<li>` in index.html. Destinations fit 19 characters, remarks 12.
+
+---
+
+## The town (now at /town/)
+
 A small blocky town in Texas you walk around in first person. Every building is something Joseph built. Walk up to a door and press E to go in; the interiors have things to find. Other visitors appear as blocky people with their names over their heads, and you can see their fireworks. The Diner has a guestbook; what people write goes on its walls. The front of The Brief is today's front page, pulled from the Substack feed.
 
 No build step, no framework, no npm packages. Three.js is vendored.
