@@ -44,7 +44,7 @@
 <style>
 *{box-sizing:border-box}
 html,body{margin:0}
-html{scroll-snap-type:y proximity;-webkit-tap-highlight-color:transparent}
+html{scroll-snap-type:y mandatory;-webkit-tap-highlight-color:transparent}
 html,body{overscroll-behavior-x:none}
 body{background:#000000;color:#F2F2F2;font:500 16px/1.5 'Montserrat',system-ui,sans-serif;overflow-x:hidden}
 a{color:inherit;text-underline-offset:4px}
@@ -195,7 +195,7 @@ a:hover{text-decoration-thickness:3px}
 
   var VS = [
     'attribute vec3 a0; attribute vec3 a1; attribute vec3 a3; attribute vec4 aSeed; attribute float aHit; attribute vec3 aCol;',
-    'uniform mat4 uMVP; uniform float uS, uT, uNow, uFloor, uSize, uPulse, uAspect, uMouseOn, uScale, uBlk, uRel, uThink, uForm, uGlow, uGlowAmt; uniform vec2 uMouse, uFly; uniform vec3 uOff[5]; uniform vec3 uCen[5]; uniform float uRot[5]; uniform float uLow, uHigh, uBurst;',
+    'uniform mat4 uMVP; uniform float uS, uT, uNow, uFloor, uSize, uPulse, uAspect, uMouseOn, uScale, uBlk, uRel, uThink, uForm, uGlow, uGlowAmt, uGain; uniform vec2 uMouse, uFly; uniform vec3 uOff[5]; uniform vec3 uCen[5]; uniform float uRot[5]; uniform float uLow, uHigh, uBurst;',
     'varying vec3 vCol; varying float vA;',
     'float ez(float x){ x = clamp(x, 0., 1.); return x*x*(3. - 2.*x); }',
     'mat2 rot(float a){ float c = cos(a), s = sin(a); return mat2(c, -s, s, c); }',
@@ -314,7 +314,7 @@ a:hover{text-decoration-thickness:3px}
     '  vCol = mix(mix(mix(base, vec3(1.), ring*mus*.7), aCol, t01), mix(yel, wht, s), t12);',
     '  float flick = (.72 + .28*sin(uT*1.8 + ch*6.2832))*(1. + .35*uThink);',
     '  float shipA = 1.9*(1. - .4*uGlowAmt) + lit*(.9 + 2.2*(.8 + .2*sin(uT*5.)));',
-    '  vA = mix(.5, .07, halo)*mix(1., shipA, ship)*mix(1., flick*2.1, t12)*(1. + mus*(.5*uLow + 1.6*ring))*(1. - em*lift*.9)*(1. + .6*tr)/pow(bok, 1.3);',
+    '  vA = uGain*mix(.5, .07, halo)*mix(1., shipA, ship)*mix(1., flick*2.1, t12)*(1. + mus*(.5*uLow + 1.6*ring))*(1. - em*lift*.9)*(1. + .6*tr)/pow(bok, 1.3);',
     '}'
   ].join('\n');
   var FS = 'precision mediump float; varying vec3 vCol; varying float vA;' +
@@ -362,13 +362,13 @@ a:hover{text-decoration-thickness:3px}
   var prog = program(VS, ['a0', 'a1', 'a3', 'aSeed', 'aHit', 'aCol']);
   var bprog = program(BVS, ['aP']);
   if (!prog || !bprog) { document.body.className = 'nogl'; return; }
-  var U = uniforms(prog, ['uMVP', 'uS', 'uT', 'uNow', 'uFloor', 'uSize', 'uPulse', 'uAspect', 'uMouseOn', 'uScale', 'uMouse', 'uBlk', 'uRel', 'uThink', 'uForm', 'uFly', 'uGlow', 'uGlowAmt', 'uOff', 'uCen', 'uRot', 'uLow', 'uHigh', 'uBurst']);
+  var U = uniforms(prog, ['uMVP', 'uS', 'uT', 'uNow', 'uFloor', 'uSize', 'uPulse', 'uAspect', 'uMouseOn', 'uScale', 'uMouse', 'uBlk', 'uRel', 'uThink', 'uForm', 'uGain', 'uFly', 'uGlow', 'uGlowAmt', 'uOff', 'uCen', 'uRot', 'uLow', 'uHigh', 'uBurst']);
   var BU = uniforms(bprog, ['uMVP', 'uT', 'uSize', 'uLow', 'uHigh', 'uTravel']);
   gl.enableVertexAttribArray(0);
 
   var STRIDE = 16;
   var small = Math.min(window.innerWidth, window.innerHeight) < 600;
-  var N = small ? 26000 : 60000, count = N;
+  var N = small ? 26000 : 60000, count = N, slow = 0;
   var portrait = window.innerWidth/window.innerHeight < .8;
   // shipped: five wordmarks as [cells wide, cells high, row in the sheet], stacked in one column at one pixel size
   var WORDS = [[84, 15, 0], [80, 16, 15], [80, 19, 31], [76, 30, 50], [112, 14, 80]], GAP = 14, CELL = portrait ? 3.3/112 : .0235;
@@ -518,7 +518,7 @@ a:hover{text-decoration-thickness:3px}
   var stat = document.getElementById('stat');
   if (/[?&]fps\b/.test(location.search)) stat.style.display = 'block';
   var calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  var S = 0, mx = 0, my = 0, tmx = 0, tmy = 0, mOn = 0, tOn = 0, pulse = 0, T = 0, last = 0, cur = -1;
+  var S = 0, Sv = 0, sec = 0, mx = 0, my = 0, tmx = 0, tmy = 0, mOn = 0, tOn = 0, pulse = 0, T = 0, last = 0, cur = -1;
   var acc = 0, frames = 0, statAt = 0;
   var rel = 0, relTarget = 0, think = 0, thinking = false, lastType = -100, form = 0;
   var ptX = 0, ptY = 0, prevX = 0, prevY = 0, ptMoved = false, ptFresh = true;
@@ -647,12 +647,17 @@ a:hover{text-decoration-thickness:3px}
 
   function frame(now) {
     requestAnimationFrame(frame);
-    var dt = Math.min(.05, (now - last)/1000 || .016); last = now;
+    var raw = (now - last)/1000 || .016, dt = Math.min(.05, raw); last = now;
     var nowS = now/1000;
     T += dt*(calm ? .25 : 1);
     fadeSound(dt); listen(dt);
-    var target = window.scrollY/maxScroll()*LAST, k = calm ? 1 : 1 - Math.exp(-dt*3.2);
-    S += (target - S)*k;
+    // The scroll picks the section; the move between sections then plays at its own pace.
+    // Scrolling slowly, or stopping halfway, can no longer leave the sparks scattered and dim mid-move.
+    var pos = window.scrollY/maxScroll()*LAST;
+    while (pos > sec + .56 && sec < LAST) sec++;
+    while (pos < sec - .56 && sec > 0) sec--;
+    if (calm) { S = sec; Sv = 0; }
+    else { Sv += ((sec - S)*17.6 - Sv*8.4)*dt; S += Sv*dt; if (Math.abs(sec - S) < .0004 && Math.abs(Sv) < .002) { S = sec; Sv = 0; } }
     var km = 1 - Math.exp(-dt*7);
     mx += (tmx - mx)*km; my += (tmy - my)*km; mOn += (tOn - mOn)*km;
     pulse *= Math.exp(-dt*2.6);
@@ -696,7 +701,7 @@ a:hover{text-decoration-thickness:3px}
       gl.uniform1f(U.uFloor, (wide ? -1.85 : -1.75)/scale); gl.uniform1f(U.uSize, canvas.height*.0125);
       gl.uniform1f(U.uPulse, pulse); gl.uniform1f(U.uAspect, asp); gl.uniform1f(U.uMouseOn, mOn);
       gl.uniform1f(U.uScale, scale); gl.uniform2f(U.uMouse, mx, my); gl.uniform1f(U.uBlk, blk);
-      gl.uniform1f(U.uRel, rel); gl.uniform1f(U.uThink, think); gl.uniform1f(U.uForm, form);
+      gl.uniform1f(U.uRel, rel); gl.uniform1f(U.uThink, think); gl.uniform1f(U.uForm, form); gl.uniform1f(U.uGain, N/count);
       gl.uniform2f(U.uFly, portrait ? .85 : .88, portrait ? 1.45 : .88);
       gl.uniform1f(U.uGlow, glowIdx); gl.uniform1f(U.uGlowAmt, glow);
       gl.uniform3fv(U.uCen, cenArr); gl.uniform3fv(U.uOff, offArr); gl.uniform1fv(U.uRot, rotArr);
@@ -728,10 +733,12 @@ a:hover{text-decoration-thickness:3px}
       nodes[j].style.transform = 'translate3d(' + sx.toFixed(1) + 'px,' + sy.toFixed(1) + 'px,0)';
     }
 
-    acc += dt; frames++;
+    if (raw < .1) { acc += raw; frames++; }   // a pause (switching apps, the keyboard opening) is not a slow frame
     if (now - statAt > 600) {
-      var avg = acc/frames;
-      if (avg > .022) { if (count > 9000) count = Math.floor(count*.75); else if (dprCap > 1.25) { dprCap = 1.25; resize(true); } }
+      var avg = frames ? acc/frames : 0;
+      slow = avg > .022 ? slow + 1 : 0;
+      // only after two slow readings in a row: one hiccup should not cost detail for the rest of the visit
+      if (slow >= 2) { slow = 0; if (count > 9000) count = Math.floor(count*.75); else if (dprCap > 1.25) { dprCap = 1.25; resize(true); } }
       stat.textContent = Math.round(1/avg) + ' fps, ' + count.toLocaleString() + ' particles';
       acc = 0; frames = 0; statAt = now;
     }
