@@ -178,7 +178,7 @@ const server = http.createServer((req, res) => {
   let pathname;
   try { pathname = decodeURIComponent(url.pathname); } catch (e) { return send(res, 400, 'Bad request'); }
 
-  if (pathname === '/api/ask' || pathname === '/api/ask/log') return ask.handle(req, res, pathname);
+  if (pathname === '/api/ask' || pathname === '/api/ask/log' || pathname === '/api/ask/owner') return ask.handle(req, res, pathname);
   if (pathname === '/api/guestbook') {
     if (req.method === 'POST') {
       return readBody(req, 2048, (body) => {

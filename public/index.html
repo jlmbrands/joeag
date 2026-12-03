@@ -581,12 +581,12 @@ a:hover{text-decoration-thickness:3px}
   if (vv) { vv.addEventListener('resize', keyboard); vv.addEventListener('scroll', keyboard); }
   // the agent: one question in, the answer streamed back a line of JSON at a time
   var leftEl = document.getElementById('left'), askForm = document.getElementById('ask'), waiting = false;
-  var HOLD = calm ? 0 : 6000, thinkUntil = 0, pending = [], holdTimer = 0, leftNow = 10;
+  var HOLD = calm ? 0 : 6000, thinkUntil = 0, pending = [], holdTimer = 0, asked = -1;
   function settle(o) {
     if (!o) return;
     var shut = o.state === 'done' || o.state === 'blocked' || o.state === 'off';
     q.disabled = shut; askForm.classList.toggle('shut', shut);
-    if (typeof o.left === 'number' && o.state === 'open') leftNow = o.left;
+    if (asked < 0 && typeof o.left === 'number') asked = 10 - o.left;
     if (shut) { q.value = ''; q.placeholder = o.state === 'off' ? 'chat closed' : 'back tomorrow'; relTarget = 0; }
     leftEl.textContent = !shut && o.left > 0 && o.left <= 3 ? o.left + ' left today' : '';
   }
@@ -613,7 +613,7 @@ a:hover{text-decoration-thickness:3px}
     var text = q.value.trim();
     if (!text || waiting || q.disabled) return;
     pulse = 1.7; q.blur(); q.value = '';
-    waiting = true; form = ((10 - leftNow) % 10 + 10) % 10; leftNow--; thinkUntil = performance.now() + HOLD; startThinking();
+    waiting = true; if (asked < 0) asked = 0; form = (asked % 10 + 10) % 10; asked++; thinkUntil = performance.now() + HOLD; startThinking();
     fetch('/api/ask', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ q: text }) }).then(function (r) {
       if (!r.body || !r.body.getReader) return r.text().then(function (t) { lines(t, true); });
       var rd = r.body.getReader(), dec = new TextDecoder(), buf = '';
