@@ -1,0 +1,662 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>joe.ag · The mind of Joseph</title>
+<meta name="description" content="Joseph Morgan. Scroll in from the logo, past what he's shipped, down to a version of him you can ask.">
+<meta name="theme-color" content="#000000">
+<meta property="og:title" content="joe.ag · The mind of Joseph">
+<meta property="og:description" content="Scroll in, see what Joseph Morgan has shipped, and ask the mind of Joseph.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://joe.ag/">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;700;800&amp;family=Oxanium:wght@600;700&amp;display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}
+html,body{margin:0}
+html{scroll-snap-type:y proximity;-webkit-tap-highlight-color:transparent}
+html,body{overscroll-behavior-x:none}
+body{background:#000000;color:#F2F2F2;font:500 16px/1.5 'Montserrat',system-ui,sans-serif;overflow-x:hidden}
+a{color:inherit;text-underline-offset:4px}
+a:hover{text-decoration-thickness:3px}
+:focus-visible{outline:3px solid #FFD21F;outline-offset:4px}
+#gl{position:fixed;top:0;left:0;width:100%;height:100vh;height:100lvh;display:block}
+#track div{height:100vh;scroll-snap-align:start}
+.bar{position:fixed;left:0;right:0;height:9vh;background:#000000;transform:scaleY(0);will-change:transform;z-index:1;pointer-events:none}
+#barT{top:0;transform-origin:top}
+#barB{bottom:0;transform-origin:bottom}
+#flare{position:fixed;left:0;right:0;top:50%;height:2px;background:#FFE27A;box-shadow:0 0 28px 7px rgba(255,210,31,.55);transform:scaleX(0);opacity:0;will-change:transform,opacity;z-index:1;pointer-events:none}
+.top{position:fixed;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:center;padding:clamp(4px,2vw,24px) clamp(20px,4vw,56px);font-weight:700;font-size:15px;z-index:3;pointer-events:none}
+.top>*{pointer-events:auto}
+.top a{display:inline-block;padding:12px 0}
+#snd{min-height:44px;padding:0 12px 0 0;border:0;background:none;color:#F2F2F2;font:600 14px 'Oxanium','Montserrat',sans-serif;letter-spacing:.03em;cursor:pointer;display:flex;align-items:center;gap:8px}
+#snd::before{content:"";width:10px;height:10px;border-radius:50%;border:2px solid currentColor}
+#snd[aria-pressed="true"]{color:#FFD21F}
+#snd[aria-pressed="true"]::before{background:currentColor}
+.panel{position:fixed;left:clamp(20px,4vw,56px);bottom:clamp(28px,7vh,72px);width:min(420px,calc(100vw - 40px));opacity:0;pointer-events:none;will-change:transform,opacity;z-index:2}
+.panel.on{pointer-events:auto}
+.panel h2{margin:0 0 12px;font:700 clamp(38px,4.6vw,68px)/1 'Oxanium','Montserrat',system-ui,sans-serif;letter-spacing:.01em;color:#FFD21F}
+.panel p{margin:0;text-shadow:0 1px 14px #000000}
+.depth{position:fixed;right:clamp(12px,3vw,40px);top:50%;transform:translateY(-50%);display:flex;flex-direction:column;align-items:flex-end;gap:2px;z-index:3}
+.depth button{min-height:44px;min-width:44px;padding:0;border:0;background:none;color:#C4C4C4;font-size:0;cursor:pointer;display:flex;align-items:center;justify-content:flex-end}
+.depth button::after{content:"";width:30px;height:3px;background:currentColor;transform:scaleX(.4);transform-origin:right;transition:transform .35s cubic-bezier(.2,.8,.2,1)}
+.depth button[aria-current="true"]{color:#FFD21F}
+.depth button[aria-current="true"]::after{transform:scaleX(1)}
+.node{position:fixed;left:0;top:0;display:block;opacity:0;pointer-events:none;text-decoration:none;will-change:transform,opacity;z-index:2}
+.node span{position:absolute;left:50%;top:100%;transform:translateX(-50%);padding-top:2px;white-space:nowrap;text-align:center;font:600 12px/1.3 'Oxanium','Montserrat',sans-serif;letter-spacing:.03em;color:#FFD21F;text-shadow:0 1px 10px #000000;opacity:0;transition:opacity .25s}
+.node.lit span{opacity:1}
+.core{left:0;right:0;margin-inline:auto;width:min(520px,calc(100vw - 40px));text-align:center}
+.prompt{display:flex;align-items:center;gap:10px;margin:0;padding:0 0 9px;background:radial-gradient(circle,#FFD21F 1.3px,transparent 1.7px) left bottom/9px 5px repeat-x;opacity:.85;transition:filter .3s,opacity .3s}
+.prompt:focus-within{opacity:1;filter:drop-shadow(0 0 7px rgba(255,210,31,.85))}
+.prompt .chev{font:700 20px 'Oxanium','Montserrat',sans-serif;color:#FFD21F}
+.prompt input{flex:1;min-width:0;height:48px;padding:0;border:0;border-radius:0;background:none;color:#FFF4C2;font:600 18px 'Oxanium','Montserrat',sans-serif;letter-spacing:.04em;caret-color:#FFD21F;text-shadow:0 0 12px rgba(255,210,31,.45)}
+.prompt input:focus-visible{outline:none}
+.prompt input::placeholder{color:#A99A5A;text-shadow:none}
+.prompt button{flex:none;width:44px;height:44px;padding:0;border:0;background:none;color:#FFD21F;cursor:pointer;display:grid;place-items:center}
+.prompt button svg{width:22px;height:22px}
+#reply{margin-top:12px;min-height:21px;max-height:34vh;overflow-y:auto;white-space:pre-line;font:600 14px/1.5 'Oxanium','Montserrat',sans-serif;letter-spacing:.03em;color:#D8D8D8}
+#left{margin-top:8px;min-height:18px;font:600 12px/1.5 'Oxanium','Montserrat',sans-serif;letter-spacing:.06em;color:#A99A5A}
+.prompt.shut{opacity:.5}
+.core::before{content:"";position:absolute;inset:-36px -48px -90px;background:radial-gradient(closest-side,rgba(0,0,0,.86) 55%,rgba(0,0,0,0));z-index:-1;pointer-events:none}
+#stat{display:none;position:fixed;right:clamp(12px,3vw,40px);bottom:clamp(12px,2.5vh,24px);font-size:13px;color:#C4C4C4;z-index:3}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+@media (max-width:720px){.panel h2{font-size:40px}.panel p{font-size:14px}#stat{font-size:12px}}
+.nogl #gl,.nogl #track,.nogl .depth,.nogl #stat,.nogl .bar,.nogl #flare{display:none}
+.nogl .panel,.nogl .node{position:static;opacity:1;pointer-events:auto;margin:60px clamp(20px,4vw,56px)}
+.nogl .node span{position:static;transform:none;opacity:1}
+</style>
+</head>
+<body>
+<canvas id="gl" aria-hidden="true"></canvas>
+<div id="track" aria-hidden="true"><div></div><div></div><div></div></div>
+<div class="bar" id="barT" aria-hidden="true"></div><div class="bar" id="barB" aria-hidden="true"></div><div id="flare" aria-hidden="true"></div>
+<h1 class="sr">joe.ag: the mind of Joseph</h1>
+
+<div class="top">
+  <button id="snd" type="button" aria-pressed="false">Sound off</button>
+  <a href="https://x.com/TechJoe">@TechJoe</a>
+</div>
+<audio id="amb" src="ambience.mp3" loop preload="none"></audio>
+
+<nav class="depth" aria-label="Depth">
+  <button type="button" data-i="0">Surface</button>
+  <button type="button" data-i="1">Shipped</button>
+  <button type="button" data-i="2">The core</button>
+</nav>
+
+<main>
+  <section class="panel" data-i="0">
+    <p>Scroll to enter the mind of Joseph.</p>
+  </section>
+  <section class="panel" data-i="1">
+    <h2 class="sr">Shipped</h2>
+  </section>
+  <section class="panel core" data-i="2">
+    <h2 class="sr">The core</h2>
+    <form id="ask" class="prompt">
+      <label class="sr" for="q">Your question for Joseph</label>
+      <span class="chev" aria-hidden="true">&gt;</span>
+      <input id="q" placeholder="ask the mind of Joseph" autocomplete="off" enterkeyhint="send" maxlength="300">
+      <button type="submit" aria-label="Ask"><svg viewBox="0 0 7 7" aria-hidden="true" shape-rendering="crispEdges"><path fill="currentColor" d="M3 0h1v1h-1zM4 1h1v1h-1zM5 2h1v1h-1zM0 3h7v1h-7zM5 4h1v1h-1zM4 5h1v1h-1zM3 6h1v1h-1z"/></svg></button>
+    </form>
+    <p id="reply" aria-live="polite" hidden></p>
+    <p id="left" aria-live="polite"></p>
+  </section>
+</main>
+
+<a class="node" href="https://maroonmap.com" aria-label="MaroonMap"><span>Select again to open</span></a>
+<a class="node" href="https://pleasetaste.com" aria-label="pleasetaste"><span>Select again to open</span></a>
+<a class="node" href="https://buddyaudit.com" aria-label="Buddy Audit"><span>Select again to open</span></a>
+<a class="node" href="https://whoownsyourroad.com" aria-label="Who Owns Your Road?"><span>Select again to open</span></a>
+<a class="node" href="https://themorganbrief.com" aria-label="The Morgan Brief"><span>Select again to open</span></a>
+
+<div id="stat" aria-hidden="true"></div>
+<img id="logo" alt="" hidden src="data:image/png;base64,__LOGO__">
+<img id="face" alt="" hidden src="data:image/png;base64,__FACE__">
+<img id="logos" alt="" hidden src="data:image/png;base64,__LOGOS__">
+
+<script>
+(function () {
+  'use strict';
+  var canvas = document.getElementById('gl');
+  var gl = canvas.getContext('webgl', { alpha: false, antialias: false, powerPreference: 'high-performance' });
+  var logo = document.getElementById('logo'), face = document.getElementById('face'), logos = document.getElementById('logos');
+
+  // ambience: starts only from the Sound button, loops, and fades in and out
+  var amb = document.getElementById('amb'), snd = document.getElementById('snd'), vol = 0, volT = 0;
+  snd.addEventListener('click', function () {
+    if (volT === 0) {
+      amb.volume = 0; volT = .7;
+      var pr = amb.play();
+      if (pr && pr.catch) pr.catch(function () { volT = 0; snd.textContent = 'Sound unavailable'; snd.setAttribute('aria-pressed', 'false'); });
+      snd.textContent = 'Sound on'; snd.setAttribute('aria-pressed', 'true');
+    } else { volT = 0; snd.textContent = 'Sound off'; snd.setAttribute('aria-pressed', 'false'); }
+  });
+  // the track's loudness, measured ahead of time 30 times a second: first half is the low end, second half the highs (the whisper)
+  var ENV = atob('__ENV__'), ENVN = ENV.length/2, low = 0, high = 0, burst = -1000, rawHigh = 0;
+  function listen(dt) {
+    var lt = 0, ht = 0;
+    if (!amb.paused && vol > 0) {
+      var i = Math.min(ENVN - 1, Math.max(0, (amb.currentTime*30) | 0)), gain = vol/.7;
+      lt = ENV.charCodeAt(i)/255*gain; ht = ENV.charCodeAt(ENVN + i)/255*gain;
+      // a sharp rise in the highs is a whisper: start a shockwave
+      var tnow = performance.now()/1000;
+      if (ht > .5 && ht - rawHigh > .12 && tnow - burst > .7) burst = tnow;
+    }
+    rawHigh = ht;
+    low += (lt - low)*(1 - Math.exp(-dt*6));
+    high += (ht - high)*(1 - Math.exp(-dt*(ht > high ? 20 : 5)));
+  }
+  function fadeSound(dt) {
+    if (vol === volT) return;
+    vol += (volT - vol)*(1 - Math.exp(-dt*2.5));
+    if (Math.abs(vol - volT) < .01) vol = volT;
+    try { amb.volume = vol; } catch (e) {}
+    if (volT === 0 && vol === 0 && !amb.paused) amb.pause();
+  }
+
+  if (!gl) { document.body.className = 'nogl'; return; }
+
+  var VS = [
+    'attribute vec3 a0; attribute vec3 a1; attribute vec3 a3; attribute vec4 aSeed; attribute float aHit; attribute vec3 aCol;',
+    'uniform mat4 uMVP; uniform float uS, uT, uNow, uFloor, uSize, uPulse, uAspect, uMouseOn, uScale, uBlk, uRel, uThink, uGlow, uGlowAmt; uniform vec2 uMouse, uFly; uniform vec3 uOff[5]; uniform vec3 uCen[5]; uniform float uRot[5]; uniform float uLow, uHigh, uBurst;',
+    'varying vec3 vCol; varying float vA;',
+    'float ez(float x){ x = clamp(x, 0., 1.); return x*x*(3. - 2.*x); }',
+    'float hash(vec2 v){ return fract(sin(dot(v, vec2(12.9898, 78.233)))*43758.5453); }',
+    'void main(){',
+    '  float s = aSeed.x; float lag = s*0.4;',
+    '  float t01 = ez((uS - lag)/0.6), t12 = ez((uS - 1. - lag)/0.6);',
+    // surface: knocked-off sparks fall one by one, rest, then float home from 5 s to 15 s after the touch
+    '  float th = uNow - aHit;',
+    '  float tf = max(0., th - s*0.8);',
+    '  float fy = uFloor + aSeed.y*0.1;',
+    '  float sc = min(tf, 1.);',
+    '  vec3 fallen = vec3(a0.x + (aSeed.z - .5)*0.3*sc, max(fy, a0.y - 3.2*tf*tf), a0.z + (s - .5)*0.5*sc);',
+    '  float e = ez((th - 5.)/10.);',
+    '  vec3 home = mix(fallen, a0, e);',
+    '  home.x += sin(uNow*1.3 + s*30.)*0.07*sin(3.1416*e);',
+    // surface + music: the low end makes the logo breathe and ripple, each whisper sends a shockwave through it, and embers lift off
+    '  float mus = e*(1. - t01);',
+    '  float wave = sin(a0.x*3.2 - uT*2.4 + a0.y*1.5);',
+    '  home.z += mus*uLow*(.24*wave + .1);',
+    '  home.xy *= 1. + mus*uLow*.05*(1. + .5*sin(uT*3. + s*6.));',
+    '  float bt = uNow - uBurst;',
+    '  float ring = exp(-pow((length(a0.xy) - bt*2.6)*2.8, 2.))*exp(-bt*1.4)*step(0., bt);',
+    '  home.xy += mus*ring*.16*normalize(a0.xy + vec2(1e-4));',
+    '  home.z += mus*ring*.35;',
+    '  float em = step(.9, aSeed.z)*mus*uLow;',
+    '  float lift = fract(uT*.25*(.6 + s) + aSeed.y);',
+    '  home.y += em*lift*1.1; home.x += em*sin(lift*6.2832 + s*20.)*.12;',
+    // the core: pixel squares leave the grid, orbit, and weave a knot while the mind thinks
+    '  vec2 cell = floor(a3.xy/uBlk);',
+    '  float ch = hash(cell), ch2 = hash(cell + 17.);',
+    '  float rl = ez((uRel*1.08 - ch*0.92)/0.16);',
+    '  vec2 cc = (cell + .5)*uBlk;',
+    '  vec3 loc = a3 - vec3(cc, 0.);',
+    '  float oa = uT*(.45 + ch2*.8) + ch*6.2832, tilt = (ch - .5)*2.4;',
+    '  vec3 orb = (1.05 + 1.2*ch2)*vec3(cos(oa), sin(oa)*cos(tilt), sin(oa)*sin(tilt));',
+    '  float ku = ch*6.2832 + uT*.45, kr = 1.3 + .5*cos(3.*ku);',
+    '  vec3 knot = vec3(kr*cos(2.*ku), kr*sin(2.*ku), .8*sin(3.*ku));',
+    '  knot += .1*vec3(sin(ch2*40. + uT), cos(ch2*31. + uT*1.3), sin(ch2*23. + uT*.7));',
+    '  float ka = uT*.3; knot.xz = mat2(cos(ka), -sin(ka), sin(ka), cos(ka))*knot.xz;',
+    '  vec3 fly = mix(orb, knot, uThink)*vec3(uFly.x, uFly.y, uFly.x);',
+    '  float sa = rl*(uT*(1. + ch2*2.) + ch*6.2832);',
+    '  loc.xy = mat2(cos(sa), -sin(sa), sin(sa), cos(sa))*loc.xy;',
+    '  vec3 core = (mix(vec3(cc, 0.), fly, rl) + loc*mix(1., .85, rl))*(1. + uPulse*.08);',
+    // shipped: each wordmark drifts and tilts as one piece
+    '  vec3 shp = a1;',
+    '  for (int i = 0; i < 5; i++) {',
+    '    if (abs(aSeed.w - float(i)) < .5) {',
+    '      float ra = uRot[i]; vec2 qd = a1.xy - uCen[i].xy;',
+    '      shp = vec3(uCen[i].xy + mat2(cos(ra), sin(ra), -sin(ra), cos(ra))*qd, a1.z) + uOff[i];',
+    '    }',
+    '  }',
+    '  vec3 p = mix(mix(home, shp, t01), core, t12);',
+    '  float tr = sin(3.1416*t01) + sin(3.1416*t12);',
+    '  p += vec3(sin(s*91.7 + uT*.7), cos(aSeed.y*47.3 + uT*.6), sin(aSeed.z*13.1 + uT*.5))*tr*0.3;',
+    '  float sw = tr*1.7*(0.5 + s); float cs = cos(sw), sn = sin(sw);',
+    '  p.xy = mat2(cs, -sn, sn, cs)*p.xy;',
+    '  p.z += tr*(aSeed.y - .35)*5.5;',
+    '  p += 0.012*(1. - .8*t01)*vec3(sin(uT*1.3 + s*50.), cos(uT*1.1 + aSeed.y*50.), sin(uT*.9 + aSeed.z*50.));',
+    '  vec4 clip = uMVP*vec4(p*uScale, 1.);',
+    '  vec2 ndc = clip.xy/clip.w;',
+    '  float ship = t01*(1. - t12);',
+    '  vec2 d = ndc - uMouse; d.x *= uAspect;',
+    '  float push = uMouseOn*t12*exp(-dot(d, d)*16.)*0.11;',
+    '  vec2 dn = normalize(d + vec2(1e-4)); dn.x /= uAspect;',
+    '  ndc += dn*push;',
+    '  gl_Position = vec4(ndc*clip.w, clip.zw);',
+    // shipped: the selected logo glows and beats, the others dim
+    '  float lit = (1. - step(.5, abs(aSeed.w - uGlow)))*uGlowAmt;',
+    '  float halo = step(.94, fract(s*17.3));',
+    '  float ps = uSize*(0.55 + aSeed.y*0.9)*mix(1., .85, t01)*mix(1., .8, ship)*mix(1., mix(6., 3., t01), halo)*mix(1., .6, ship*halo)*(1. + .3*lit*ship)*(1. + mus*(.25*uLow + .6*ring))/max(clip.w, .05);',
+    '  float bok = max(1., ps/(uSize*.4));',
+    '  gl_PointSize = min(ps, uSize*3.2);',
+    '  vec3 yel = vec3(1., .82, .12), wht = vec3(1., .96, .88);',
+    '  vec3 base = mix(yel, wht, step(.82, aSeed.z));',
+    '  vCol = mix(mix(mix(base, vec3(1.), ring*mus*.7), aCol, t01), mix(yel, wht, s), t12);',
+    '  float flick = (.72 + .28*sin(uT*1.8 + ch*6.2832))*(1. + .35*uThink);',
+    '  float shipA = 1.9*(1. - .4*uGlowAmt) + lit*(.9 + 2.2*(.8 + .2*sin(uT*5.)));',
+    '  vA = mix(.5, .07, halo)*mix(1., shipA, ship)*mix(1., flick*2.1, t12)*(1. + mus*(.5*uLow + 1.6*ring))*(1. - em*lift*.9)*(1. + .6*tr)/pow(bok, 1.3);',
+    '}'
+  ].join('\n');
+  var FS = 'precision mediump float; varying vec3 vCol; varying float vA;' +
+    'void main(){ float d = length(gl_PointCoord - .5); float a = smoothstep(.5, .05, d); gl_FragColor = vec4(vCol*a*vA, 1.); }';
+
+  // background: a slow wave of dots running to the horizon, plus drifting motes
+  var BVS = [
+    'attribute vec4 aP; uniform mat4 uMVP; uniform float uT, uSize, uLow, uHigh, uTravel; varying vec3 vCol; varying float vA;',
+    'void main(){',
+    '  vec3 p = aP.xyz; vec3 col; float a; float sz;',
+    '  if (aP.w < 0.) {',
+    '    p.z = 1. - mod(1. - p.z + uTravel, 23.29);',
+    '    float w = .26*sin(p.x*.7 + uT*.6) + .22*sin(p.z*.9 + uT*.5) + .12*sin((p.x + p.z)*1.3 - uT*.8);',
+    '    w = w*(1. + 1.5*uLow) + uHigh*.32*sin(length(p.xz - vec2(0., -5.))*2.4 - uT*5.);',
+    '    p.y = -2.6 + w;',
+    '    float crest = smoothstep(-.2, .45, w);',
+    '    col = mix(vec3(.85, .06, .14), vec3(1., .74, .12), crest*crest);',
+    '    a = (.8 + 1.1*crest)*(1. + .8*uLow + 1.3*uHigh)*smoothstep(-21., -9., p.z)*(1. - smoothstep(12., 16., abs(p.x)));',
+    '    sz = 1.5;',
+    '  } else {',
+    '    p.z = 1. - mod(1. - p.z + uTravel, 12.);',
+    '    p.y = mod(p.y + uT*.06*(.4 + aP.w), 7.) - 3.5;',
+    '    p.x += sin(uT*.2 + aP.w*40.)*.3;',
+    '    col = vec3(1., .8, .3);',
+    '    a = .7*(.5 + .5*sin(uT*(.5 + aP.w) + aP.w*90.))*(1. + 1.5*uHigh);',
+    '    sz = 1.7;',
+    '  }',
+    '  gl_Position = uMVP*vec4(p, 1.);',
+    '  gl_PointSize = uSize*sz/gl_Position.w;',
+    '  vCol = col; vA = a;',
+    '}'
+  ].join('\n');
+
+  function sh(type, src) { var o = gl.createShader(type); gl.shaderSource(o, src); gl.compileShader(o);
+    if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) console.error(gl.getShaderInfoLog(o)); return o; }
+  function program(vs, names) {
+    var pr = gl.createProgram();
+    gl.attachShader(pr, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, FS));
+    names.forEach(function (n, i) { gl.bindAttribLocation(pr, i, n); });
+    gl.linkProgram(pr);
+    if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) { console.error(gl.getProgramInfoLog(pr)); return null; }
+    return pr;
+  }
+  function uniforms(pr, names) { var u = {}; names.forEach(function (n) { u[n] = gl.getUniformLocation(pr, n); }); return u; }
+  var prog = program(VS, ['a0', 'a1', 'a3', 'aSeed', 'aHit', 'aCol']);
+  var bprog = program(BVS, ['aP']);
+  if (!prog || !bprog) { document.body.className = 'nogl'; return; }
+  var U = uniforms(prog, ['uMVP', 'uS', 'uT', 'uNow', 'uFloor', 'uSize', 'uPulse', 'uAspect', 'uMouseOn', 'uScale', 'uMouse', 'uBlk', 'uRel', 'uThink', 'uFly', 'uGlow', 'uGlowAmt', 'uOff', 'uCen', 'uRot', 'uLow', 'uHigh', 'uBurst']);
+  var BU = uniforms(bprog, ['uMVP', 'uT', 'uSize', 'uLow', 'uHigh', 'uTravel']);
+  gl.enableVertexAttribArray(0);
+
+  var STRIDE = 16;
+  var small = Math.min(window.innerWidth, window.innerHeight) < 600;
+  var N = small ? 26000 : 60000, count = N;
+  var portrait = window.innerWidth/window.innerHeight < .8;
+  // shipped: five wordmarks as [cells wide, cells high, row in the sheet], stacked in one column at one pixel size
+  var WORDS = __WORDS__, GAP = 14, CELL = portrait ? 3.3/112 : .0235;
+  var stackH = WORDS.reduce(function (a, r) { return a + r[1]; }, 0) + GAP*(WORDS.length - 1);
+  var stackY = .05 + stackH*CELL/2;
+  // home positions: a loose stagger on phones, scattered on wide screens; each one then floats around its home
+  var SPOTS = [[-1.35, 1.25], [1.15, .85], [-1.2, .2], [1.3, -.35], [-.9, -.95]];
+  var RECTS = WORDS.map(function (r, i) {
+    var cy = stackY - r[1]/2*CELL; stackY -= (r[1] + GAP)*CELL;
+    return portrait ? [(i % 2 ? .12 : -.12), cy, r[0]*CELL, r[1]*CELL] : [SPOTS[i][0], SPOTS[i][1], r[0]*CELL, r[1]*CELL];
+  });
+  var cenArr = new Float32Array(15), offArr = new Float32Array(15), rotArr = new Float32Array(5);
+  RECTS.forEach(function (r, i) { cenArr[i*3] = r[0]; cenArr[i*3 + 1] = r[1]; });
+  function drift(t) {
+    var ax = portrait ? .2 : .26, ay = portrait ? .13 : .16;
+    for (var i = 0; i < 5; i++) {
+      offArr[i*3] = ax*Math.sin(t*(.21 + i*.037) + i*1.9);
+      offArr[i*3 + 1] = ay*Math.sin(t*(.27 + i*.031) + i*2.7 + 1);
+      offArr[i*3 + 2] = .35*Math.sin(t*(.17 + i*.023) + i*1.3 + 2);
+      rotArr[i] = .07*Math.sin(t*(.19 + i*.029) + i*2.1);
+    }
+  }
+  var ready = false, data, hit, buf, hitBuf, hitDirty = false, blk = .0915;
+
+  function pixels(img) {
+    var c = document.createElement('canvas'); c.width = img.naturalWidth; c.height = img.naturalHeight;
+    var x = c.getContext('2d'); x.drawImage(img, 0, 0);
+    return x.getImageData(0, 0, c.width, c.height).data;
+  }
+  function pick(cum, total, t) {
+    var tw = t*total, lo = 0, hi = cum.length - 1;
+    while (lo < hi) { var mid = (lo + hi) >> 1; if (cum[mid] < tw) lo = mid + 1; else hi = mid; }
+    return lo;
+  }
+
+  function build() {
+    var R = Math.random, i, k, g;
+    // surface: the joe logo
+    var w = logo.naturalWidth, hgt = logo.naturalHeight, px = pixels(logo), pts = [];
+    for (i = 0; i < w*hgt; i++) if (px[i*4 + 3] > 120) pts.push(i);
+    // the core: the pixel face, cell by cell
+    var fw = face.naturalWidth, fh = face.naturalHeight, fpx = pixels(face), cells = [], cum = [], wsum = 0;
+    var x0 = fw, x1 = 0, y0 = fh, y1 = 0;
+    for (i = 0; i < fw*fh; i++) {
+      var fa = fpx[i*4 + 3];
+      if (!fa) continue;
+      wsum += fa; cells.push(i); cum.push(wsum);
+      var cxi = i % fw, cyi = (i/fw) | 0;
+      if (cxi < x0) x0 = cxi; if (cxi > x1) x1 = cxi; if (cyi < y0) y0 = cyi; if (cyi > y1) y1 = cyi;
+    }
+    var fcx = Math.round((x0 + x1 + 1)/2), fcy = Math.round((y0 + y1 + 1)/2) + (portrait ? 0 : 2);
+    blk = (portrait ? 4.0 : 2.7)/(y1 - y0 + 1);
+    // shipped: read each wordmark's lit pixels and colours from the sheet
+    var SW = logos.naturalWidth, lpx = pixels(logos), lcells = [], lcum = [], lsum = [], lused = [0, 0, 0, 0, 0], gcum = [], gsum = 0;
+    for (g = 0; g < 5; g++) {
+      var row = WORDS[g]; lcells[g] = []; lcum[g] = []; lsum[g] = 0;
+      for (var yy = 0; yy < row[1]; yy++) for (var xx = 0; xx < row[0]; xx++) {
+        var la = lpx[((row[2] + yy)*SW + xx)*4 + 3];
+        if (!la) continue;
+        lsum[g] += la; lcells[g].push(yy*row[0] + xx); lcum[g].push(lsum[g]);
+      }
+      gsum += lsum[g]; gcum.push(gsum);
+    }
+    var W = 3.3;
+    data = new Float32Array(N*STRIDE); hit = new Float32Array(N);
+    for (k = 0; k < N; k++) {
+      hit[k] = -1000;
+      var o = k*STRIDE, pi = pts[(R()*pts.length) | 0];
+      data[o] = ((pi % w + R())/w - .5)*W;
+      data[o + 1] = -(((pi/w) | 0) + R())/w*W + hgt/w*W/2;
+      data[o + 2] = (R() - .5)*.14;
+      g = 5;
+      if (R() < .9) {
+        g = pick(gcum, gsum, R());
+        var wr = WORDS[g], rc = RECTS[g];
+        var lc = lcells[g][pick(lcum[g], lsum[g], (lused[g]++*0.61803398875) % 1)];
+        var lx = lc % wr[0], ly = (lc/wr[0]) | 0, li = ((wr[2] + ly)*SW + lx)*4;
+        data[o + 3] = rc[0] + (lx + .07 + R()*.86 - wr[0]/2)*CELL;
+        data[o + 4] = rc[1] - (ly + .07 + R()*.86 - wr[1]/2)*CELL;
+        data[o + 5] = (R() - .5)*.03;
+        data[o + 13] = lpx[li]/255; data[o + 14] = lpx[li + 1]/255; data[o + 15] = lpx[li + 2]/255;
+      } else {
+        var a = R()*6.2832, rr = 2.05 + (R() - .5)*.5*R();
+        if (portrait) { data[o + 3] = rr*.8*Math.cos(a); data[o + 4] = rr*1.15*Math.sin(a) + .2; data[o + 5] = (R() - .5)*.3 - .6; }
+        else { data[o + 3] = rr*1.1*Math.cos(a); data[o + 4] = rr*.75*Math.sin(a) + .1; data[o + 5] = (R() - .5)*.3 - .6; }
+        data[o + 13] = .4; data[o + 14] = .33; data[o + 15] = .05;
+      }
+      // spread sparks evenly over the avatar's pixel cells, darker cells getting more, each kept inside its own square
+      var fp = cells[pick(cum, wsum, (k*0.61803398875) % 1)];
+      data[o + 6] = (fp % fw - fcx + .08 + R()*.84)*blk;
+      data[o + 7] = -(((fp/fw) | 0) - fcy + .08 + R()*.84)*blk;
+      data[o + 8] = (R() - .5)*.04;
+      data[o + 9] = R(); data[o + 10] = R(); data[o + 11] = R(); data[o + 12] = g;
+    }
+    hitBuf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, hitBuf); gl.bufferData(gl.ARRAY_BUFFER, hit, gl.DYNAMIC_DRAW);
+    gl.vertexAttribPointer(4, 1, gl.FLOAT, false, 0, 0);
+    buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+    bindMain();
+    for (var ai = 1; ai < 6; ai++) gl.enableVertexAttribArray(ai);
+    ready = true;
+  }
+  function bindMain() {
+    var b = STRIDE*4;
+    gl.vertexAttribPointer(0, 3, gl.FLOAT, false, b, 0); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, b, 12);
+    gl.vertexAttribPointer(2, 3, gl.FLOAT, false, b, 24); gl.vertexAttribPointer(3, 4, gl.FLOAT, false, b, 36);
+    gl.vertexAttribPointer(5, 3, gl.FLOAT, false, b, 52);
+  }
+  function tryBuild() { if (!ready && logo.naturalWidth && face.naturalWidth && logos.naturalWidth) build(); }
+  [logo, face, logos].forEach(function (im) { im.addEventListener('load', tryBuild); }); tryBuild();
+
+  var bg = [], GX = small ? 80 : 150, GZ = small ? 44 : 80;
+  for (var gz = 0; gz < GZ; gz++) for (var gx = 0; gx < GX; gx++) bg.push((gx/(GX - 1) - .5)*32, 0, 1 - gz/(GZ - 1)*23, -1);
+  for (var m = 0; m < (small ? 500 : 1200); m++) bg.push((Math.random() - .5)*16, Math.random()*7, 1 - Math.random()*12, Math.random());
+  var bgCount = bg.length/4, bgBuf = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, bgBuf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(bg), gl.STATIC_DRAW);
+
+  gl.disable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
+  gl.clearColor(0, 0, 0, 1);
+
+  var Wd = 0, Ht = 0, dpr = 1, dprCap = 2;
+  var coarse = window.matchMedia('(pointer: coarse)').matches;
+  function resize(force) {
+    var w = window.innerWidth;
+    if (coarse && force !== true && w === Wd) return;
+    dpr = Math.min(window.devicePixelRatio || 1, dprCap);
+    Wd = w; Ht = canvas.clientHeight || window.innerHeight;
+    canvas.width = Math.round(Wd*dpr); canvas.height = Math.round(Ht*dpr);
+    gl.viewport(0, 0, canvas.width, canvas.height);
+  }
+  window.addEventListener('resize', resize); resize(true);
+
+  function mul(a, b) { var o = new Float32Array(16);
+    for (var c = 0; c < 4; c++) for (var r = 0; r < 4; r++)
+      o[c*4 + r] = a[r]*b[c*4] + a[4 + r]*b[c*4 + 1] + a[8 + r]*b[c*4 + 2] + a[12 + r]*b[c*4 + 3];
+    return o; }
+  function persp(fov, asp, n, f) { var t = 1/Math.tan(fov/2);
+    return [t/asp, 0, 0, 0, 0, t, 0, 0, 0, 0, (f + n)/(n - f), -1, 0, 0, 2*f*n/(n - f), 0]; }
+  function trans(x, y, z) { return [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, y, z, 1]; }
+  function rotY(a) { var c = Math.cos(a), s = Math.sin(a); return [c, 0, -s, 0, 0, 1, 0, 0, s, 0, c, 0, 0, 0, 0, 1]; }
+  function rotZ(a) { var c = Math.cos(a), s = Math.sin(a); return [c, s, 0, 0, -s, c, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]; }
+  function rotX(a) { var c = Math.cos(a), s = Math.sin(a); return [1, 0, 0, 0, 0, c, s, 0, 0, -s, c, 0, 0, 0, 0, 1]; }
+
+  var LAST = 2;
+  var panels = [].slice.call(document.querySelectorAll('.panel'));
+  var nodes = [].slice.call(document.querySelectorAll('.node'));
+  var tabs = [].slice.call(document.querySelectorAll('.depth button'));
+  var stat = document.getElementById('stat');
+  if (/[?&]fps\b/.test(location.search)) stat.style.display = 'block';
+  var calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var S = 0, mx = 0, my = 0, tmx = 0, tmy = 0, mOn = 0, tOn = 0, pulse = 0, T = 0, last = 0, cur = -1;
+  var acc = 0, frames = 0, statAt = 0;
+  var rel = 0, relTarget = 0, think = 0, thinking = false, lastType = -100, thinkTimer = 0;
+  var ptX = 0, ptY = 0, prevX = 0, prevY = 0, ptMoved = false, ptFresh = true;
+  var active = -1, glowIdx = 0, glow = 0, nodeSize = 0, cutShown = 0;
+  var barT = document.getElementById('barT'), barB = document.getElementById('barB'), flare = document.getElementById('flare');
+
+  function maxScroll() { return Math.max(1, document.documentElement.scrollHeight - window.innerHeight); }
+  function go(i) { window.scrollTo({ top: i/LAST*maxScroll(), behavior: calm ? 'auto' : 'smooth' }); }
+  tabs.forEach(function (b) { b.addEventListener('click', function () { go(+b.dataset.i); }); });
+  function point(x, y) {
+    tmx = x/Wd*2 - 1; tmy = 1 - y/Ht*2; tOn = 1;
+    if (ptFresh) { prevX = x; prevY = y; ptFresh = false; }
+    ptX = x; ptY = y; ptMoved = true;
+  }
+  window.addEventListener('pointermove', function (e) { point(e.clientX, e.clientY); }, { passive: true });
+  window.addEventListener('touchstart', function (e) { ptFresh = true; point(e.touches[0].clientX, e.touches[0].clientY); }, { passive: true });
+  window.addEventListener('touchmove', function (e) { point(e.touches[0].clientX, e.touches[0].clientY); }, { passive: true });
+  window.addEventListener('touchend', function () { tOn = 0; ptFresh = true; }, { passive: true });
+  document.documentElement.addEventListener('mouseleave', function () { tOn = 0; ptFresh = true; });
+
+  // shipped: the first select lights a logo up, the second one follows its link
+  function setActive(j) {
+    active = j; if (j >= 0) glowIdx = j;
+    nodes.forEach(function (n, i) { n.classList.toggle('lit', i === j); });
+  }
+  nodes.forEach(function (n, j) {
+    n.addEventListener('click', function (e) { if (active !== j) { e.preventDefault(); setActive(j); } });
+  });
+  document.addEventListener('click', function (e) { if (active >= 0 && !e.target.closest('.node')) setActive(-1); });
+
+  var q = document.getElementById('q'), reply = document.getElementById('reply');
+  // every character sends more pixel squares flying; they drift home when typing stops or once the answer lands
+  q.addEventListener('input', function () {
+    pulse = Math.min(1, pulse + .28); lastType = performance.now()/1000;
+    relTarget = q.value ? Math.min(1, relTarget + .05) : 0;
+    if (!thinking) reply.hidden = true;
+  });
+  var typer = 0, full = '', shown = 0;
+  function startThinking() { thinking = true; relTarget = 1; clearInterval(typer); full = ''; shown = 0; reply.hidden = false; reply.textContent = 'Thinking\u2026'; leftEl.textContent = ''; }
+  // the answer types itself out as it arrives; the squares head home on the first word
+  function feed(text) {
+    if (thinking) { thinking = false; relTarget = 0; reply.textContent = ''; }
+    full += text;
+    if (calm) { shown = full.length; reply.textContent = full; return; }
+    clearInterval(typer);
+    typer = setInterval(function () {
+      shown = Math.min(full.length, shown + Math.max(2, Math.ceil((full.length - shown)/24)));
+      reply.textContent = full.slice(0, shown);
+      reply.scrollTop = reply.scrollHeight;
+      if (shown >= full.length) clearInterval(typer);
+    }, 30);
+  }
+  function showAnswer(text) { thinking = true; full = ''; shown = 0; feed(text); }
+  window.joeMind = { think: startThinking, answer: showAnswer, levels: function () { return [low, high, performance.now()/1000 - burst]; } };
+  var vv = window.visualViewport, corePanel = panels[LAST];
+  function keyboard() {
+    var kb = Math.max(0, window.innerHeight - vv.height - vv.offsetTop);
+    corePanel.style.marginBottom = kb > 80 ? kb + 'px' : '';
+  }
+  if (vv) { vv.addEventListener('resize', keyboard); vv.addEventListener('scroll', keyboard); }
+  // the agent: one question in, the answer streamed back a line of JSON at a time
+  var leftEl = document.getElementById('left'), form = document.getElementById('ask'), waiting = false;
+  function settle(o) {
+    if (!o) return;
+    var shut = o.state === 'done' || o.state === 'blocked' || o.state === 'off';
+    q.disabled = shut; form.classList.toggle('shut', shut);
+    if (shut) { q.value = ''; q.placeholder = o.state === 'off' ? 'chat closed' : 'back tomorrow'; relTarget = 0; }
+    leftEl.textContent = !shut && o.left > 0 && o.left <= 3 ? o.left + ' left today' : '';
+  }
+  function take(o) {
+    if (o.t) feed(o.t);
+    if (o.say) showAnswer(o.say);
+    if (o.end || o.state) { if (o.bye) feed('\n\n' + o.bye); settle(o); }
+  }
+  function lines(buf, last) {
+    var parts = buf.split('\n'), rest = last ? '' : parts.pop();
+    parts.forEach(function (l) { if (l.trim()) { try { take(JSON.parse(l)); } catch (e) {} } });
+    return rest;
+  }
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var text = q.value.trim();
+    if (!text || waiting || q.disabled) return;
+    pulse = 1.7; q.blur(); q.value = '';
+    waiting = true; startThinking();
+    fetch('/api/ask', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ q: text }) }).then(function (r) {
+      if (!r.body || !r.body.getReader) return r.text().then(function (t) { lines(t, true); });
+      var rd = r.body.getReader(), dec = new TextDecoder(), buf = '';
+      return (function pump() {
+        return rd.read().then(function (x) {
+          if (x.done) { lines(buf + dec.decode(), true); return; }
+          buf = lines(buf + dec.decode(x.value, { stream: true }));
+          return pump();
+        });
+      })();
+    }).catch(function () { showAnswer('Lost the connection. Try that again.'); }).then(function () {
+      waiting = false;
+      if (thinking) showAnswer('Something broke on my end. Try that again.');
+    });
+  });
+  // on arrival: is the chat open for this visitor today?
+  fetch('/api/ask').then(function (r) { return r.ok ? r.json() : null; }).then(settle).catch(function () {});
+
+  // knock off every spark the pointer or finger passed over since the last frame
+  function sweep(mvp, scale, nowS) {
+    var dx = ptX - prevX, dy = ptY - prevY, len2 = dx*dx + dy*dy, R2 = small ? 900 : 676;
+    for (var k = 0; k < count; k++) {
+      if (nowS - hit[k] < 15) continue;
+      var o = k*STRIDE, X = data[o]*scale, Y = data[o + 1]*scale, Z = data[o + 2]*scale;
+      var cw = mvp[3]*X + mvp[7]*Y + mvp[11]*Z + mvp[15];
+      var sx = ((mvp[0]*X + mvp[4]*Y + mvp[8]*Z + mvp[12])/cw*.5 + .5)*Wd - prevX;
+      var sy = (.5 - (mvp[1]*X + mvp[5]*Y + mvp[9]*Z + mvp[13])/cw*.5)*Ht - prevY;
+      var t = len2 > 0 ? (sx*dx + sy*dy)/len2 : 0; t = t < 0 ? 0 : t > 1 ? 1 : t;
+      var ex = sx - dx*t, ey = sy - dy*t;
+      if (ex*ex + ey*ey < R2) { hit[k] = nowS; hitDirty = true; }
+    }
+    prevX = ptX; prevY = ptY;
+  }
+
+  function frame(now) {
+    requestAnimationFrame(frame);
+    var dt = Math.min(.05, (now - last)/1000 || .016); last = now;
+    var nowS = now/1000;
+    T += dt*(calm ? .25 : 1);
+    fadeSound(dt); listen(dt);
+    var target = window.scrollY/maxScroll()*LAST, k = calm ? 1 : 1 - Math.exp(-dt*3.2);
+    S += (target - S)*k;
+    var km = 1 - Math.exp(-dt*7);
+    mx += (tmx - mx)*km; my += (tmy - my)*km; mOn += (tOn - mOn)*km;
+    pulse *= Math.exp(-dt*2.6);
+    if (!thinking && (nowS - lastType > 3 || S < 1.4)) relTarget = 0;
+    var dr = relTarget - rel; rel += dr > 0 ? Math.min(dr, 1.6*dt) : Math.max(dr, -.22*dt);
+    think += ((thinking ? 1 : 0) - think)*(1 - Math.exp(-dt*1.5));
+    if (active >= 0 && Math.abs(S - 1) > .5) setActive(-1);
+    glow += ((active >= 0 ? 1 : 0) - glow)*(1 - Math.exp(-dt*6));
+
+    drift(T);
+    var asp = Wd/Ht, wide = asp > 1.3;
+    var w2 = Math.max(0, 1 - Math.abs(S - 2));
+    var ry = mx*.3 + Math.sin(T*.2)*.1 + Math.sin(T*.5)*.12*w2, rx = -my*.16;
+    // the camera move between sections: push in, widen the lens, roll a little, then settle
+    var fr = S - Math.floor(S), cut = calm ? 0 : Math.sin(Math.PI*fr), roll = calm ? 0 : .1*Math.sin(2*Math.PI*fr);
+    var mvp = mul(mul(mul(persp(.87 + .28*cut, asp, .1, 50), trans(0, wide ? 0 : .35, -4.3 + 1.2*cut)), rotZ(roll)), mul(rotX(rx), rotY(ry)));
+    if (Math.abs(cut - cutShown) > .004) {
+      cutShown = cut;
+      barT.style.transform = barB.style.transform = 'scaleY(' + cut.toFixed(3) + ')';
+      var fl = cut*cut*cut; flare.style.transform = 'scaleX(' + fl.toFixed(3) + ')'; flare.style.opacity = (fl*.75).toFixed(3);
+    }
+    var scale = Math.min(1, asp/1.05);
+
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.useProgram(bprog);
+    gl.bindBuffer(gl.ARRAY_BUFFER, bgBuf); gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 0, 0);
+    gl.uniformMatrix4fv(BU.uMVP, false, mvp); gl.uniform1f(BU.uT, T); gl.uniform1f(BU.uSize, canvas.height*.0125);
+    gl.uniform1f(BU.uLow, low); gl.uniform1f(BU.uHigh, high); gl.uniform1f(BU.uTravel, S*9);
+    gl.drawArrays(gl.POINTS, 0, bgCount);
+
+    if (ready) {
+      if (ptMoved && S < .3) sweep(mvp, scale, nowS);
+      ptMoved = false;
+      gl.useProgram(prog);
+      gl.bindBuffer(gl.ARRAY_BUFFER, buf); bindMain();
+      gl.bindBuffer(gl.ARRAY_BUFFER, hitBuf);
+      if (hitDirty) { gl.bufferSubData(gl.ARRAY_BUFFER, 0, hit); hitDirty = false; }
+      gl.vertexAttribPointer(4, 1, gl.FLOAT, false, 0, 0);
+      gl.uniformMatrix4fv(U.uMVP, false, mvp);
+      gl.uniform1f(U.uS, S); gl.uniform1f(U.uT, T); gl.uniform1f(U.uNow, nowS);
+      gl.uniform1f(U.uFloor, (wide ? -1.85 : -1.75)/scale); gl.uniform1f(U.uSize, canvas.height*.0125);
+      gl.uniform1f(U.uPulse, pulse); gl.uniform1f(U.uAspect, asp); gl.uniform1f(U.uMouseOn, mOn);
+      gl.uniform1f(U.uScale, scale); gl.uniform2f(U.uMouse, mx, my); gl.uniform1f(U.uBlk, blk);
+      gl.uniform1f(U.uRel, rel); gl.uniform1f(U.uThink, think);
+      gl.uniform2f(U.uFly, portrait ? .85 : .88, portrait ? 1.45 : .88);
+      gl.uniform1f(U.uGlow, glowIdx); gl.uniform1f(U.uGlowAmt, glow);
+      gl.uniform3fv(U.uCen, cenArr); gl.uniform3fv(U.uOff, offArr); gl.uniform1fv(U.uRot, rotArr);
+      gl.uniform1f(U.uLow, low); gl.uniform1f(U.uHigh, high); gl.uniform1f(U.uBurst, burst);
+      gl.drawArrays(gl.POINTS, 0, count);
+    }
+
+    var near = Math.round(S);
+    for (var i = 0; i < panels.length; i++) {
+      var d = S - i, o = Math.max(0, 1 - Math.abs(d)*2.2);
+      panels[i].style.opacity = o.toFixed(3);
+      panels[i].style.transform = 'translate3d(0,' + (-d*60).toFixed(1) + 'px,0)';
+    }
+    if (near !== cur) {
+      cur = near;
+      panels.forEach(function (p, i) { p.classList.toggle('on', i === cur); });
+      tabs.forEach(function (b, i) { b.setAttribute('aria-current', i === cur ? 'true' : 'false'); });
+    }
+    // an invisible link sits exactly over each pixel wordmark
+    var no = Math.max(0, 1 - Math.abs(S - 1)*2.6), ppu = scale*Ht/3.995;
+    if (ppu !== nodeSize) { nodeSize = ppu; nodes.forEach(function (n, i) { n.style.width = Math.round(RECTS[i][2]*ppu) + 'px'; n.style.height = Math.max(44, Math.round(RECTS[i][3]*ppu)) + 'px'; }); }
+    for (var j = 0; j < nodes.length; j++) {
+      var n = RECTS[j], X = (n[0] + offArr[j*3])*scale, Y = (n[1] + offArr[j*3 + 1])*scale, Z = offArr[j*3 + 2]*scale;
+      var cw = mvp[3]*X + mvp[7]*Y + mvp[11]*Z + mvp[15];
+      var sx = ((mvp[0]*X + mvp[4]*Y + mvp[8]*Z + mvp[12])/cw*.5 + .5)*Wd - n[2]*ppu/2;
+      var sy = (.5 - (mvp[1]*X + mvp[5]*Y + mvp[9]*Z + mvp[13])/cw*.5)*Ht - Math.max(44, n[3]*ppu)/2;
+      nodes[j].style.opacity = no.toFixed(3);
+      nodes[j].style.pointerEvents = no > .5 ? 'auto' : 'none';
+      nodes[j].style.transform = 'translate3d(' + sx.toFixed(1) + 'px,' + sy.toFixed(1) + 'px,0)';
+    }
+
+    acc += dt; frames++;
+    if (now - statAt > 600) {
+      var avg = acc/frames;
+      if (avg > .022) { if (count > 9000) count = Math.floor(count*.75); else if (dprCap > 1.25) { dprCap = 1.25; resize(true); } }
+      stat.textContent = Math.round(1/avg) + ' fps, ' + count.toLocaleString() + ' particles';
+      acc = 0; frames = 0; statAt = now;
+    }
+  }
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

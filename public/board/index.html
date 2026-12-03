@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>joe.ag · Departures</title>
+  <meta name="description" content="Joseph Morgan. Digital Product / AI. Builds websites. Dallas / Fort Worth, Texas.">
+  <meta name="theme-color" content="#0b0b0b">
+  <meta property="og:title" content="joe.ag · Departures">
+  <meta property="og:description" content="Joseph Morgan. Digital Product / AI. Now boarding: MaroonMap.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://joe.ag/board/">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main class="board">
+    <header class="head">
+      <div class="brand">
+        <svg class="plane" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 16l20-6-2-3-7 2-6-6-2 1 4 6-5 1.5-2-2-1.5.5 1.5 4z"/><path d="M3 21h18"/></svg>
+        <div>
+          <h1>Departures</h1>
+          <p class="where">joe.ag · Dallas / Fort Worth, Texas</p>
+        </div>
+      </div>
+      <div class="about">
+        <p class="clock"><span>Local time</span> <time id="clock">--:--</time></p>
+        <p class="bio"><strong>Joseph Morgan.</strong> Digital Product / AI. Builds websites.</p>
+      </div>
+    </header>
+
+    <div class="labels" aria-hidden="true">
+      <span>Flight</span><span>Destination / Gate</span><span>Remarks</span>
+    </div>
+
+    <nav aria-label="Sites">
+      <ul class="flights">
+        <li><a class="flight now" href="https://maroonmap.com">
+          <span class="num">JM 01</span>
+          <span class="dest"><span class="flap" data-text="MAROONMAP" data-len="19">MAROONMAP</span><span class="gate">maroonmap.com · Texas A&amp;M, walkable in 3D</span></span>
+          <span class="remark"><span class="flap" id="boarding" data-text="NOW BOARDING" data-len="12">NOW BOARDING</span></span>
+        </a></li>
+        <li><a class="flight" href="https://themorganbrief.com">
+          <span class="num">JM 02</span>
+          <span class="dest"><span class="flap" data-text="THE MORGAN BRIEF" data-len="19">THE MORGAN BRIEF</span><span class="gate">themorganbrief.com · Morning news, kept short</span></span>
+          <span class="remark"><span class="flap" data-text="DAILY" data-len="12">DAILY</span></span>
+        </a></li>
+        <li><a class="flight" href="https://pleasetaste.com">
+          <span class="num">JM 03</span>
+          <span class="dest"><span class="flap" data-text="PLEASETASTE" data-len="19">PLEASETASTE</span><span class="gate">pleasetaste.com · Food discovery for iOS</span></span>
+          <span class="remark"><span class="flap" data-text="ON TIME" data-len="12">ON TIME</span></span>
+        </a></li>
+        <li><a class="flight" href="https://buddyaudit.com">
+          <span class="num">JM 04</span>
+          <span class="dest"><span class="flap" data-text="BUDDYAUDIT" data-len="19">BUDDYAUDIT</span><span class="gate">buddyaudit.com · How well do your friends know you</span></span>
+          <span class="remark"><span class="flap" data-text="FRIENDS ONLY" data-len="12">FRIENDS ONLY</span></span>
+        </a></li>
+        <li><a class="flight" href="https://whoownsyourroad.com">
+          <span class="num">JM 05</span>
+          <span class="dest"><span class="flap" data-text="WHO OWNS YOUR ROAD?" data-len="19">WHO OWNS YOUR ROAD?</span><span class="gate">whoownsyourroad.com · Texas toll roads, explained</span></span>
+          <span class="remark"><span class="flap" data-text="TOLL APPLIES" data-len="12">TOLL APPLIES</span></span>
+        </a></li>
+      </ul>
+    </nav>
+
+    <footer class="foot">
+      <span>© 2026 Joseph Morgan</span>
+      <span>All times Central. Gates subject to change.</span>
+    </footer>
+  </main>
+  <script src="board.js"></script>
+</body>
+</html>
