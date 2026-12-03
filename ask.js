@@ -161,12 +161,18 @@ function convo(v) {
 
 /* ---------- the model ---------- */
 
+/* the model has no clock of its own, so every question carries the time where Joseph is */
+function clock() {
+  const now = new Date().toLocaleString('en-US', { timeZone: 'America/Chicago', weekday: 'long', month: 'long', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' });
+  return 'Right now it is ' + now + ', Central time, where Joseph is. Go by this for the date and the time of day. The visitor may be in another time zone, so do not assume it is the same hour for them.';
+}
+
 function callModel(messages, onText, done) {
   let u;
   try { u = new URL(cfg.base.replace(/\/$/, '') + '/v1/messages'); } catch (e) { return done(new Error('bad base url')); }
   const body = JSON.stringify({
     model: cfg.model, max_tokens: cfg.maxAnswer, stream: true,
-    system: [{ type: 'text', text: SYSTEM, cache_control: { type: 'ephemeral' } }],
+    system: [{ type: 'text', text: SYSTEM, cache_control: { type: 'ephemeral' } }, { type: 'text', text: clock() }],
     messages
   });
   const usage = {};
