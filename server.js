@@ -3,7 +3,8 @@
    - a small WebSocket relay so people in the town can see each other
    - keeps the blocks people place in data/edits.json
    - /api/brief fetches the latest Morgan Brief headline (cached ten minutes)
-   - /api/reset?key=... clears the edits (set RESET_KEY in the environment) */
+   - /api/reset?key=... clears the edits (set RESET_KEY in the environment)
+   - /api/ask is the mind of Joseph: see ask.js for its rules and settings */
 
 'use strict';
 
@@ -12,6 +13,7 @@ const https = require('https');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const ask = require('./ask');
 
 const PORT = Number(process.env.PORT) || 3000;
 const ROOT = path.join(__dirname, 'public');
@@ -175,6 +177,7 @@ const server = http.createServer((req, res) => {
   let pathname;
   try { pathname = decodeURIComponent(url.pathname); } catch (e) { return send(res, 400, 'Bad request'); }
 
+  if (pathname === '/api/ask' || pathname === '/api/ask/log') return ask.handle(req, res, pathname);
   if (pathname === '/api/guestbook') {
     if (req.method === 'POST') {
       return readBody(req, 2048, (body) => {
@@ -204,6 +207,7 @@ const server = http.createServer((req, res) => {
   const file = path.normalize(path.join(ROOT, pathname));
   if (!file.startsWith(ROOT + path.sep)) return send(res, 403, 'Forbidden');
   fs.stat(file, (err, stat) => {
+    if (!err && stat.isDirectory()) return send(res, 301, '', { Location: url.pathname + '/' + url.search });   /* /town -> /town/ */
     if (err || !stat.isFile()) return send(res, 404, 'Not found');
     serveFile(req, res, file, stat);
   });

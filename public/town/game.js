@@ -232,9 +232,9 @@
     ['web', 'Builds websites. Fifteen years of it, freelance, before any of this town.'],
     ['2019', 'Texas A&M. B.S. Political Science. Studied abroad in Europe along the way.'],
     ['ops', 'Healthcare operations. Nine years and counting.'],
-    ['now', 'Senior Manager, AI, at CVS Health.'],
+    ['now', 'Product lead, AI.'],
     ['JLM Brands', 'The company under which everything in this town got built.'],
-    ['Haslet, TX', 'Home. The water tower is real. The toll is real too.'],
+    ['DFW, Texas', 'Home. The water tower is real. The toll is real too.'],
     ['Luke & Novy', 'Black Lab and a toller. They run this place.']
   ];
   function wallPage() {

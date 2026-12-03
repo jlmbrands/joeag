@@ -1,16 +1,51 @@
 # joe.ag
 
-A departures board. Each flight is a site Joseph built. The tiles flip in on load, the clock runs on Central time, and MaroonMap keeps getting called.
+The mind of Joseph. You scroll in from the logo, past what he has shipped, down to an AI version of him you can ask.
 
 ```
-public/index.html    the board; edit the flights here
-public/styles.css    the look (tiles shrink on tablet, rows stack on phones)
-public/board.js      split-flap tiles, the clock, the boarding call; works without it as plain text
-public/favicon.svg   the plane
-public/town/         the old voxel town, still served at joe.ag/town/ (not linked)
+public/index.html    the page, built from src/ (do not edit by hand)
+public/ambience.mp3  the looping ambience
+src/index.src.html   the page's source; python3 src/build.py rebuilds public/index.html
+src/*.b64, *.json    the pixel data for the logo, the face, the wordmarks and the music
+mind.md              what the agent knows and how it behaves. Edit this to change its answers.
+ask.js               the agent's route and every limit on it
+public/board/        the departures board, still served at joe.ag/board/ (not linked)
+public/town/         the voxel town, still served at joe.ag/town/ (not linked)
 ```
 
-To add a flight, copy an `<li>` in index.html. Destinations fit 19 characters, remarks 12.
+## The agent
+
+The page posts each question to `/api/ask`. The server adds `mind.md`, calls the model, and streams the answer back. The key never reaches the browser.
+
+Set these in Railway, under Variables. Never commit them: this repository is public.
+
+| Variable | What it does |
+| --- | --- |
+| `ANTHROPIC_API_KEY` | Required. Without it the chat says it is not connected. |
+| `ASK_ADMIN_KEY` | A long random string. Needed to read the question log. |
+| `ASK_ENABLED` | Set to `0` to switch the chat off at once. |
+| `ASK_IP_DAILY` | Questions a day per network address. Default 10. Raise it if shared networks (a campus, an office) get cut off. |
+| `ASK_SITE_DAILY` | Questions a day for the whole site. Default 500. |
+| `ASK_DAILY_BUDGET_USD` | Spend a day for the whole site. Default 2. |
+| `ASK_BAN_DAYS` | How long the chat stays closed after a third strike. Default 0, which means for good. |
+| `ASK_MODEL` | Default `claude-haiku-5-5`. |
+
+Also set a spend limit on the key itself in the Claude Console, so there is a ceiling even if this code has a bug.
+
+The rules, all enforced on the server:
+
+- Ten questions a day for each device and each network address, then a goodbye.
+- Abuse gets one warning, then a one-day block, then the chat is closed for that visitor.
+- Only questions the model marks as worth reading are saved, with the answer, and without any address. Abuse and off-limits questions are never saved.
+- Network addresses are stored only as salted hashes. Conversations live in memory and are gone on restart.
+
+Read the log:
+
+```
+curl -H "x-admin-key: YOUR_ASK_ADMIN_KEY" https://joe.ag/api/ask/log
+```
+
+The log, the counters and the strikes live in `DATA_DIR`, so the Railway volume below keeps them across deploys.
 
 ---
 
