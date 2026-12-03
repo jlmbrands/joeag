@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>joe.ag · Owner</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#000000">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;700&amp;family=Oxanium:wght@600;700&amp;display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#000000;color:#F2F2F2;font:500 16px/1.5 'Montserrat',system-ui,sans-serif}
+main{min-height:100%;display:grid;place-items:center;padding:24px}
+.box{width:min(440px,100%)}
+h1{margin:0 0 6px;font:700 30px/1.1 'Oxanium','Montserrat',sans-serif;color:#FFD21F}
+p{margin:0 0 22px;color:#C4C4C4}
+form{display:flex;align-items:center;gap:10px;padding:0 0 9px;background:radial-gradient(circle,#FFD21F 1.3px,transparent 1.7px) left bottom/9px 5px repeat-x}
+label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+input{flex:1;min-width:0;height:48px;border:0;background:none;color:#FFF4C2;font:600 18px 'Oxanium','Montserrat',sans-serif;letter-spacing:.04em;caret-color:#FFD21F}
+input:focus-visible{outline:none}
+form:focus-within{filter:drop-shadow(0 0 7px rgba(255,210,31,.85))}
+input::placeholder{color:#A99A5A}
+button{height:44px;padding:0 4px;border:0;background:none;color:#FFD21F;font:700 15px 'Oxanium','Montserrat',sans-serif;letter-spacing:.04em;cursor:pointer}
+button:focus-visible,a:focus-visible{outline:2px solid #FFD21F;outline-offset:3px}
+#out{min-height:24px;margin:16px 0 22px;font-weight:700;color:#F2F2F2}
+a{color:#FFD21F}
+.quiet{background:none;border:0;padding:0;margin-left:18px;color:#C4C4C4;font:500 15px 'Montserrat',sans-serif;text-decoration:underline;cursor:pointer}
+</style>
+</head>
+<body>
+<main>
+  <div class="box">
+    <h1>Owner</h1>
+    <p>Enter your key to give this browser unlimited questions.</p>
+    <form id="f">
+      <label for="k">Owner key</label>
+      <input id="k" type="password" placeholder="owner key" autocomplete="current-password" required>
+      <button type="submit">Unlock</button>
+    </form>
+    <p id="out" aria-live="polite"></p>
+    <a href="/">Back to joe.ag</a><button class="quiet" id="off" type="button">Lock this browser</button>
+  </div>
+</main>
+<script>
+(function () {
+  var out = document.getElementById('out'), k = document.getElementById('k');
+  function send(body, done) {
+    out.textContent = 'Checking…';
+    fetch('/api/ask/owner', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
+      .then(function (r) { return r.json(); }).then(done)
+      .catch(function () { out.textContent = 'Could not reach the server. Try again.'; });
+  }
+  document.getElementById('f').addEventListener('submit', function (e) {
+    e.preventDefault();
+    send({ key: k.value }, function (o) { k.value = ''; out.textContent = o.ok ? 'Unlocked. This browser has unlimited questions.' : (o.say || "That key didn't match."); });
+  });
+  document.getElementById('off').addEventListener('click', function () {
+    send({ off: true }, function () { out.textContent = 'Locked. This browser is back to ten a day.'; });
+  });
+  fetch('/api/ask').then(function (r) { return r.json(); }).then(function (o) { if (o.owner) out.textContent = 'This browser is already unlocked.'; }).catch(function () {});
+})();
+</script>
+</body>
+</html>

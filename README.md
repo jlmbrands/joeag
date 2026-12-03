@@ -22,7 +22,7 @@ Set these in Railway, under Variables. Never commit them: this repository is pub
 | Variable | What it does |
 | --- | --- |
 | `ANTHROPIC_API_KEY` | Required. Without it the chat says it is not connected. |
-| `ASK_ADMIN_KEY` | A long random string. Needed to read the question log. |
+| `ASK_ADMIN_KEY` | A long random string. Needed to read the question log, and to unlock unlimited questions for yourself at `/me/`. |
 | `ASK_ENABLED` | Set to `0` to switch the chat off at once. |
 | `ASK_IP_DAILY` | Questions a day per network address. Default 10. Raise it if shared networks (a campus, an office) get cut off. |
 | `ASK_SITE_DAILY` | Questions a day for the whole site. Default 500. |

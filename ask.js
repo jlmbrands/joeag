@@ -3,6 +3,8 @@
    POST /api/ask      { q }  -> the answer, streamed as one JSON object per line
    GET  /api/ask             -> { on, left, state } for this visitor
    GET  /api/ask/log         -> the questions worth reading (send the header x-admin-key)
+   POST /api/ask/owner { key } -> marks this browser as Joseph's: no daily limit, no strikes, nothing logged.
+                                  The page at /me/ does this. The key is ASK_ADMIN_KEY.
 
    The rules, all enforced here and not in the page:
    - ten questions a day for each device and each network address, then a goodbye
@@ -12,7 +14,7 @@
 
    Set in the environment (Railway -> Variables):
      ANTHROPIC_API_KEY     required. Without it the chat answers that it is not connected.
-     ASK_ADMIN_KEY         required to read the log.
+     ASK_ADMIN_KEY         required to read the log and to unlock unlimited questions at /me/.
      ASK_ENABLED=0         the off switch.
      ASK_MODEL             default claude-haiku-5-5
      ASK_IP_DAILY          questions a day per network address, default 10
@@ -146,6 +148,37 @@ function strike(v) {
   return n === 1 ? 'warned' : n === 2 ? 'blocked' : 'off';
 }
 
+/* ---------- Joseph's own browsers ---------- */
+
+/* The cookie is a keyed hash of the admin key, so changing ASK_ADMIN_KEY signs every browser out. */
+function ownerToken() { return cfg.admin ? crypto.createHmac('sha256', cfg.admin).update('joe.ag owner').digest('hex') : ''; }
+function same(a, b) { const x = Buffer.from(String(a)), y = Buffer.from(String(b)); return x.length === y.length && crypto.timingSafeEqual(x, y); }
+function isOwner(req) {
+  const t = ownerToken();
+  const m = /(?:^|;\s*)jo=([a-f0-9]{64})(?:;|$)/.exec(req.headers.cookie || '');
+  return !!(t && m && same(m[1], t));
+}
+const tries = new Map();   /* address -> { n, at }: five wrong keys an hour, then wait */
+function unlock(req, res, v) {
+  let body = '', tooBig = false;
+  req.on('data', (d) => { body += d; if (body.length > 2048) { tooBig = true; req.destroy(); } });
+  req.on('end', () => {
+    if (tooBig) return;
+    const secure = req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : '';
+    let data = {};
+    try { data = JSON.parse(body) || {}; } catch (e) { /* treated as a wrong key */ }
+    if (data.off) return reply(res, 200, { ok: true, owner: false }, { 'Set-Cookie': `jo=; Path=/api/ask; Max-Age=0; HttpOnly; SameSite=Lax${secure}` });
+    const now = Date.now();
+    let t = tries.get(v.ip);
+    if (!t || now - t.at > 3600000) { t = { n: 0, at: now }; tries.set(v.ip, t); }
+    if (tries.size > 5000) tries.clear();
+    if (t.n >= 5) return reply(res, 429, { ok: false, say: 'Too many tries. Wait an hour.' });
+    if (!cfg.admin || !same(String(data.key || ''), cfg.admin)) { t.n++; return reply(res, 403, { ok: false, say: "That key didn't match." }); }
+    tries.delete(v.ip);
+    reply(res, 200, { ok: true, owner: true }, { 'Set-Cookie': `jo=${ownerToken()}; Path=/api/ask; Max-Age=31536000; HttpOnly; SameSite=Lax${secure}` });
+  });
+}
+
 /* ---------- conversations, kept in memory only ---------- */
 
 const convos = new Map();   /* device -> { msgs, at } */
@@ -227,9 +260,7 @@ function remember(q, a) {
   } catch (e) { console.error('ask: could not write the log:', e.message); }
 }
 function showLog(req, res) {
-  const given = Buffer.from(String(req.headers['x-admin-key'] || ''));
-  const want = Buffer.from(cfg.admin);
-  if (!cfg.admin || given.length !== want.length || !crypto.timingSafeEqual(given, want)) return reply(res, 403, { say: 'No.' });
+  if (!cfg.admin || !same(req.headers['x-admin-key'] || '', cfg.admin)) return reply(res, 403, { say: 'No.' });
   roll();
   let lines = [];
   try { lines = fs.readFileSync(LOG, 'utf8').trim().split('\n').slice(-300).map((l) => { try { return JSON.parse(l); } catch (e) { return null; } }).filter(Boolean); } catch (e) { /* nothing yet */ }
@@ -252,16 +283,22 @@ function handle(req, res, pathname) {
   const live = cfg.on && cfg.key && SYSTEM;
   roll();
   const v = visitor(req);
+  const owner = isOwner(req);
+  const sameSite = () => { const o = req.headers.origin; if (!o) return true; try { return new URL(o).host === req.headers.host; } catch (e) { return false; } };
+  if (pathname === '/api/ask/owner') {
+    if (req.method !== 'POST' || !sameSite() || !/^application\/json/i.test(req.headers['content-type'] || '')) return reply(res, 405, { say: 'No.' });
+    return unlock(req, res, v);
+  }
 
   if (req.method === 'GET' || req.method === 'HEAD') {
+    if (owner) return reply(res, 200, { on: !!live, left: cfg.turns, state: 'open', owner: true });
     const state = standing(v);
     return reply(res, 200, { on: !!live, left: state === 'open' ? left(v) : 0, state });
   }
   if (req.method !== 'POST') return reply(res, 405, { say: 'No.' });
 
   /* only this site's own page may ask */
-  const origin = req.headers.origin;
-  if (origin) { let host = ''; try { host = new URL(origin).host; } catch (e) { /* not a url */ } if (host !== req.headers.host) return reply(res, 403, { say: 'No.' }); }
+  if (!sameSite()) return reply(res, 403, { say: 'No.' });
   if (!/^application\/json/i.test(req.headers['content-type'] || '')) return reply(res, 415, { say: 'No.' });
   if (!live) return reply(res, 503, { say: SAY.offline, state: 'offline' });
 
@@ -274,16 +311,18 @@ function handle(req, res, pathname) {
     if (!q) return reply(res, 400, { say: SAY.empty });
 
     const head = v.fresh ? { 'Set-Cookie': cookie(req, v) } : {};
-    const state = standing(v);
+    /* Joseph's own browsers skip the daily limit and the strikes. The spend ceiling still applies to everyone. */
+    const state = owner ? 'open' : standing(v);
     if (state !== 'open') return reply(res, GATE[state][0], { say: SAY[GATE[state][1]], state, left: 0 }, head);
-    if (st.site.n >= cfg.siteDaily || st.site.usd >= cfg.budget) return reply(res, 503, { say: SAY.resting, state: 'resting' }, head);
+    if ((!owner && st.site.n >= cfg.siteDaily) || st.site.usd >= cfg.budget) return reply(res, 503, { say: SAY.resting, state: 'resting' }, head);
     if (busy.has(v.ip) || busy.has(v.dev)) return reply(res, 429, { say: SAY.busy, state: 'open', left: left(v) }, head);
 
     busy.add(v.ip); busy.add(v.dev);
-    st.used[v.ip] = (st.used[v.ip] || 0) + 1; st.used[v.dev] = (st.used[v.dev] || 0) + 1; st.site.n++;
+    if (!owner) { st.used[v.ip] = (st.used[v.ip] || 0) + 1; st.used[v.dev] = (st.used[v.dev] || 0) + 1; st.site.n++; }
     save();
 
     const c = convo(v);
+    if (owner && c.msgs.length > 20) c.msgs = c.msgs.slice(-20);   /* an endless conversation still sends a bounded history */
     const messages = c.msgs.concat([{ role: 'user', content: q }]);
 
     res.writeHead(200, Object.assign({ 'Content-Type': 'application/x-ndjson; charset=utf-8', 'Cache-Control': 'no-store', 'X-Accel-Buffering': 'no', 'X-Content-Type-Options': 'nosniff' }, head));
@@ -313,13 +352,18 @@ function handle(req, res, pathname) {
       if (verdict && verdict !== 'ABUSE') forward(true);
       if (err || !verdict) {
         if (err) console.error('ask:', err.message);
-        if (!sent) { st.used[v.ip]--; st.used[v.dev]--; st.site.n--; }   /* nothing was answered, so it does not count */
+        if (!sent && !owner) { st.used[v.ip]--; st.used[v.dev]--; st.site.n--; }   /* nothing was answered, so it does not count */
         save();
-        line({ end: 1, say: sent ? '' : SAY.broke, state: 'open', left: left(v) });
+        line({ end: 1, say: sent ? '' : SAY.broke, state: 'open', left: owner ? cfg.turns : left(v) });
         return res.end();
       }
       let end;
-      if (verdict === 'ABUSE') {
+      if (owner) {
+        const answer = verdict === 'ABUSE' ? SAY.warning : raw.slice(verdict === '?' ? 0 : raw.indexOf('\n') + 1).trim();
+        if (verdict === 'ABUSE') line({ t: answer });
+        c.msgs.push({ role: 'user', content: q }, { role: 'assistant', content: (verdict === '?' ? 'OK' : verdict) + '\n' + answer });
+        end = { end: 1, state: 'open', left: cfg.turns, owner: true };
+      } else if (verdict === 'ABUSE') {
         const s = strike(v);
         const say = s === 'warned' ? SAY.warning : s === 'blocked' ? SAY.blocked : SAY.closed;
         line({ t: say });
