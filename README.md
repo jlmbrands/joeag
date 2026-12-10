@@ -16,16 +16,19 @@ public/town/         the voxel town, still served at joe.ag/town/ (not linked)
 
 ## The show
 
-Turn the sound on and the surface becomes a stage for the three minutes of the song. Pixel dancers rise out of the floor under the logo, and each eight-bar phrase is its own scene: a night sky with an aurora, the first drop with stage lights, a dance floor, fireworks and a mirror ball, a breakdown with lighters and a sunrise, then a second drop where a crowd joins in, and a bow before the song loops. The logo takes part: it lifts over the stage, snaps into big pixels on the beat, hops letter by letter and bursts on the drops.
+Press Party mode, top left, and the surface becomes a stage for the three minutes of the song. It opens like a film: the logo switches off like an old television, a film leader counts 3, 2, 1, a card reads JLM BRANDS PRESENTS, the stars streak past, and the logo slams back together on the hit that starts the song. The intro's sounds are made in the browser, not loaded.
 
-It only runs on the surface with the sound on. It is off for visitors who ask for reduced motion, and it never plays sound by itself.
+Then the show. Pixel dancers rise out of the floor under the logo, and each eight-bar phrase is its own scene: a night sky with an aurora, the first drop with stage lights, a dance floor, fireworks and a mirror ball, a breakdown with lighters and a sunrise, then a second drop where a crowd joins in, and a bow before the song loops. The logo takes part: it lifts over the stage, snaps into big pixels on the beat, hops letter by letter and bursts on the drops.
 
-All of it is in `src/index.src.html`, under the comment that starts "The show":
+It only runs on the surface, and only from the button: nothing plays by itself. Pressing the button again stops it; the next press starts from the intro. Visitors who ask for reduced motion get the song without the intro or the show.
+
+All of it is in `src/index.src.html`, under the comments that start "The show" and "The intro":
 
 - The song is 124 beats a minute and the first beat is at 0.02 s (`BEAT`, `BEAT0`). A phrase is 32 beats. If the song changes, set those two numbers and run `python3 src/measure.py` (needs ffmpeg and numpy) to remeasure the equaliser.
 - `scene()` says what is switched on in each phrase. `frontMove()` and `crowdMove()` are the set list: which move the dancers do when.
 - A move is one `case` in `pose()`. A dancer is built in `puppet()`: ten hinged parts made of square cells.
 - `shellsFor()` says when fireworks go up. `logoFx()` is what the logo itself does.
+- The intro is `drawIntro()` for the picture and `score()` for the sound, both on one timeline (`INTRO` is its length in seconds). The words on the cards are in `drawIntro()` and `drawTitle()`; `FONT` only has the letters they use, so a new word may need new letters.
 - Everything is drawn in the page's three colours (red, gold, white) on a pixel grid, through `put()`.
 
 Add `?fps` to the address to see the frame rate.

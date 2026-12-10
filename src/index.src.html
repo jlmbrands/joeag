@@ -102,7 +102,7 @@ a:hover{text-decoration-thickness:3px}
 <div class="bar" id="barT" aria-hidden="true"></div><div class="bar" id="barB" aria-hidden="true"></div><div id="flare" aria-hidden="true"></div>
 
 <div class="top">
-  <button id="snd" type="button" aria-pressed="false">Sound off</button>
+  <button id="snd" type="button" aria-pressed="false" title="Music and a show">Party mode</button>
   <a href="https://x.com/TechJoe">@TechJoe</a>
 </div>
 <audio id="amb" src="ambience.mp3" loop preload="none"></audio>
@@ -158,15 +158,24 @@ a:hover{text-decoration-thickness:3px}
   var gl = canvas.getContext('webgl', { alpha: false, antialias: false, powerPreference: 'high-performance' });
   var logo = document.getElementById('logo'), face = document.getElementById('face'), logos = document.getElementById('logos');
 
-  // ambience: starts only from the Sound button, loops, and fades in and out
-  var amb = document.getElementById('amb'), snd = document.getElementById('snd'), vol = 0, volT = 0;
+  // party mode: the button rolls the intro, the intro ends on the hit that starts the song, and the song runs the show. Pressing it again stops everything.
+  // mode is 0 off, 1 the intro, 2 the song. A browser only lets a page start sound from a press, so the song starts on the press itself, muted, and is wound back and unmuted on the hit.
+  var amb = document.getElementById('amb'), snd = document.getElementById('snd'), vol = 0, volT = 0, mode = 0, introAt = 0, cinema = false;
+  function label(text, on) { snd.textContent = text; snd.setAttribute('aria-pressed', on ? 'true' : 'false'); }
+  function startSong() {
+    mode = 2; vol = volT = .7;
+    try { amb.currentTime = 0; amb.volume = vol; } catch (e) {}
+    amb.muted = false;
+    if (amb.paused) { var pr = amb.play(); if (pr && pr.catch) pr.catch(function () {}); }
+  }
   snd.addEventListener('click', function () {
-    if (volT === 0) {
-      amb.volume = 0; volT = .7;
-      var pr = amb.play();
-      if (pr && pr.catch) pr.catch(function () { volT = 0; snd.textContent = 'Sound unavailable'; snd.setAttribute('aria-pressed', 'false'); });
-      snd.textContent = 'Sound on'; snd.setAttribute('aria-pressed', 'true');
-    } else { volT = 0; snd.textContent = 'Sound off'; snd.setAttribute('aria-pressed', 'false'); }
+    if (mode) { if (mode === 1 || vol === 0) amb.pause(); mode = 0; volT = 0; hush(); label('Party mode', false); return; }
+    vol = volT = 0; amb.muted = true;
+    var pr = amb.play();
+    if (pr && pr.catch) pr.catch(function () { mode = 0; volT = 0; hush(); label('Sound unavailable', false); });
+    label('Party on', true);
+    // without the stage (no WebGL, or reduced motion) there is no intro to watch: go straight to the song
+    if (cinema) { mode = 1; introAt = performance.now()/1000; score(); go(0); } else startSong();   // the show is on the surface, so go there
   });
   // the track's loudness, measured ahead of time 30 times a second: first half is the low end, second half the highs (the whisper)
   var ENV = atob('__ENV__'), ENVN = ENV.length/2, low = 0, high = 0, burst = -1000, rawHigh = 0;
@@ -188,14 +197,14 @@ a:hover{text-decoration-thickness:3px}
     vol += (volT - vol)*(1 - Math.exp(-dt*2.5));
     if (Math.abs(vol - volT) < .01) vol = volT;
     try { amb.volume = vol; } catch (e) {}
-    if (volT === 0 && vol === 0 && !amb.paused) amb.pause();
+    if (mode === 0 && vol === 0 && !amb.paused) amb.pause();
   }
 
   if (!gl) { document.body.className = 'nogl'; return; }
 
   var VS = [
     'attribute vec3 a0; attribute vec3 a1; attribute vec3 a3; attribute vec4 aSeed; attribute float aHit; attribute vec3 aCol;',
-    'uniform mat4 uMVP; uniform float uS, uT, uNow, uFloor, uSize, uPulse, uAspect, uMouseOn, uScale, uBlk, uRel, uThink, uForm, uGlow, uGlowAmt; uniform vec2 uMouse, uFly; uniform vec3 uOff[5]; uniform vec3 uCen[5]; uniform float uRot[5]; uniform float uLow, uHigh, uBurst; uniform vec4 uShow; uniform vec3 uHop, uTint; uniform vec2 uPix;',
+    'uniform mat4 uMVP; uniform float uS, uT, uNow, uFloor, uSize, uPulse, uAspect, uMouseOn, uScale, uBlk, uRel, uThink, uForm, uGlow, uGlowAmt; uniform vec2 uMouse, uFly; uniform vec3 uOff[5]; uniform vec3 uCen[5]; uniform float uRot[5]; uniform float uLow, uHigh, uBurst; uniform vec4 uShow; uniform vec3 uHop, uTint, uCrt; uniform vec2 uPix;',
     'varying vec3 vCol; varying float vA;',
     'float ez(float x){ x = clamp(x, 0., 1.); return x*x*(3. - 2.*x); }',
     'mat2 rot(float a){ float c = cos(a), s = sin(a); return mat2(c, -s, s, c); }',
@@ -276,6 +285,8 @@ a:hover{text-decoration-thickness:3px}
     '  home.xz = rot(mus*uShow.w)*home.xz;',
     '  home = home*(1. - .14*mus*uShow.x) + vec3(0., .3*mus*uShow.x, 0.);',
     '  float swp = exp(-pow((a0.x - uTint.x)*2.2, 2.))*uTint.y*mus;',
+    // surface + the intro: the logo switches off like an old television, squeezed to a line, then to a dot, then gone
+    '  home.y *= 1. - uCrt.x; home.x *= 1. - uCrt.y;',
     // the core: pixel squares leave the grid, orbit, and weave one of ten shapes while the mind thinks
     '  vec2 cell = floor(a3.xy/uBlk);',
     '  float ch = hash(cell), ch2 = hash(cell + 17.);',
@@ -324,7 +335,7 @@ a:hover{text-decoration-thickness:3px}
     '  vCol = mix(mix(mix(base, vec3(1.), ring*mus*.7), aCol, t01), mix(yel, wht, s), t12);',
     '  float flick = (.72 + .28*sin(uT*1.8 + ch*6.2832))*(1. + .35*uThink);',
     '  float shipA = 1.9*(1. - .4*uGlowAmt) + lit*(.9 + 2.2*(.8 + .2*sin(uT*5.)));',
-    '  vA = mix(.5, .07, halo)*mix(1., shipA, ship)*mix(1., flick*2.1, t12)*(1. + mus*(.5*uLow + 1.6*ring + .3*uShow.y) + 1.2*swp)*(1. - em*lift*.9)*(1. + .6*tr)/pow(bok, 1.3);',
+    '  vA = mix(.5, .07, halo)*mix(1., shipA, ship)*mix(1., flick*2.1, t12)*(1. + mus*(.5*uLow + 1.6*ring + .3*uShow.y) + 1.2*swp)*(1. - em*lift*.9)*(1. + .6*tr)*(1. - (1. - uCrt.z)*(1. - t01))/pow(bok, 1.3);',
     '}'
   ].join('\n');
   var FS = 'precision mediump float; varying vec3 vCol; varying float vA;' +
@@ -332,16 +343,16 @@ a:hover{text-decoration-thickness:3px}
 
   // background: a slow wave of dots running to the horizon, plus drifting motes
   var BVS = [
-    'attribute vec4 aP; uniform mat4 uMVP; uniform float uT, uSize, uLow, uHigh, uTravel; uniform vec4 uFx; varying vec3 vCol; varying float vA;',
+    'attribute vec4 aP; uniform mat4 uMVP; uniform float uT, uSize, uLow, uHigh, uTravel, uDim; uniform vec3 uFx; uniform vec2 uRing; varying vec3 vCol; varying float vA;',
     'void main(){',
     '  vec3 p = aP.xyz; vec3 col; float a; float sz;',
     '  if (aP.w < 0.) {',
     '    p.z = 1. - mod(1. - p.z + uTravel, 23.29);',
     '    float w = .26*sin(p.x*.7 + uT*.6) + .22*sin(p.z*.9 + uT*.5) + .12*sin((p.x + p.z)*1.3 - uT*.8);',
     '    w = w*(1. + 1.5*uLow)*(1. - .5*uFx.z) + uHigh*.32*sin(length(p.xz - vec2(0., -5.))*2.4 - uT*5.);',
-    // the show: the floor settles into a dance floor, its squares light on alternate beats, and every bar sends a ring out from the stage
+    // the show: the floor settles into a dance floor, its squares light on alternate beats, and every bar sends a ring out from the stage (so does the hit that ends the intro)
     '    float tile = mod(floor((aP.x + 16.)/2.) + floor((1. - aP.z)/1.9408) + uFx.y, 2.)*uFx.x;',
-    '    float rg = exp(-pow((length(p.xz - vec2(0., -2.6)) - uFx.w)*1.3, 2.))*uFx.z*exp(-uFx.w*.22);',
+    '    float rg = exp(-pow((length(p.xz - vec2(0., -2.6)) - uRing.x)*1.3, 2.))*uRing.y*exp(-uRing.x*.22);',
     '    p.y = -2.6 + w + rg*.22;',
     '    float crest = smoothstep(-.2, .45, w);',
     '    col = mix(mix(vec3(.85, .06, .14), vec3(1., .74, .12), crest*crest), vec3(1., .88, .5), min(1., tile*.7 + rg*.6));',
@@ -357,7 +368,7 @@ a:hover{text-decoration-thickness:3px}
     '  }',
     '  gl_Position = uMVP*vec4(p, 1.);',
     '  gl_PointSize = uSize*sz/gl_Position.w;',
-    '  vCol = col; vA = a;',
+    '  vCol = col; vA = a*uDim;',
     '}'
   ].join('\n');
 
@@ -387,8 +398,8 @@ a:hover{text-decoration-thickness:3px}
   var bprog = program(BVS, ['aP']);
   var aprog = program(AVS, ['aP', 'aC']);
   if (!prog || !bprog || !aprog) { document.body.className = 'nogl'; return; }
-  var U = uniforms(prog, ['uMVP', 'uS', 'uT', 'uNow', 'uFloor', 'uSize', 'uPulse', 'uAspect', 'uMouseOn', 'uScale', 'uMouse', 'uBlk', 'uRel', 'uThink', 'uForm', 'uFly', 'uGlow', 'uGlowAmt', 'uOff', 'uCen', 'uRot', 'uLow', 'uHigh', 'uBurst', 'uShow', 'uHop', 'uTint', 'uPix']);
-  var BU = uniforms(bprog, ['uMVP', 'uT', 'uSize', 'uLow', 'uHigh', 'uTravel', 'uFx']);
+  var U = uniforms(prog, ['uMVP', 'uS', 'uT', 'uNow', 'uFloor', 'uSize', 'uPulse', 'uAspect', 'uMouseOn', 'uScale', 'uMouse', 'uBlk', 'uRel', 'uThink', 'uForm', 'uFly', 'uGlow', 'uGlowAmt', 'uOff', 'uCen', 'uRot', 'uLow', 'uHigh', 'uBurst', 'uShow', 'uHop', 'uTint', 'uPix', 'uCrt']);
+  var BU = uniforms(bprog, ['uMVP', 'uT', 'uSize', 'uLow', 'uHigh', 'uTravel', 'uFx', 'uRing', 'uDim']);
   var AU = uniforms(aprog, ['uMVP', 'uSize']);
   gl.enableVertexAttribArray(0); gl.enableVertexAttribArray(1);
 
@@ -548,7 +559,7 @@ a:hover{text-decoration-thickness:3px}
   var acc = 0, frames = 0, statAt = 0;
   var rel = 0, relTarget = 0, think = 0, thinking = false, lastType = -100, form = 0;
   var ptX = 0, ptY = 0, prevX = 0, prevY = 0, ptMoved = false, ptFresh = true;
-  var active = -1, glowIdx = 0, glow = 0, nodeSize = 0, cutShown = 0;
+  var active = -1, glowIdx = 0, glow = 0, nodeSize = 0;
   var barT = document.getElementById('barT'), barB = document.getElementById('barB'), flare = document.getElementById('flare');
 
   function maxScroll() { return Math.max(1, document.documentElement.scrollHeight - window.innerHeight); }
@@ -686,7 +697,7 @@ a:hover{text-decoration-thickness:3px}
   }
   // the song's clock: the audio's own time, smoothed so it moves every frame
   function clock(dt) {
-    var on = !calm && !amb.paused && vol > 0;
+    var on = !calm && mode === 2 && !amb.paused && vol > 0;
     if (on) { var ct = amb.currentTime; song += dt; if (Math.abs(song - ct) > .12) song = ct; else song += (ct - song)*.06; }
     showAmt += ((on ? Math.min(1, vol/.7)*Math.max(0, 1 - S*1.8) : 0) - showAmt)*(1 - Math.exp(-dt*3));
     if (showAmt < .004) showAmt = 0;
@@ -709,9 +720,10 @@ a:hover{text-decoration-thickness:3px}
     for (k in scT) sc[k] += (scT[k] - sc[k])*e;
     travel += dt*showAmt*(P === 10 ? 4 : P >= 7 && P <= 9 ? 3 : P === 4 ? 2.2 : P === 2 || P === 3 ? 1.2 : 0);
   }
-  // what the logo itself does: [stage, kick, burst, turn], the three letters' hops, the pixel grid, and the colour sweep
-  function logoFx() {
-    var a = showAmt, drop = P >= 2 && P <= 4 || P >= 7 && P <= 10, b4 = (bi % 4 + 4) % 4, pix = 0, bang = 0, turn = 0, h = 0, i;
+  // what the logo itself does: [stage, kick, burst, turn], the three letters' hops, the pixel grid, and the colour sweep.
+  // On the hit that ends the intro it flies in from all sides, whether or not the show has faded up yet.
+  function logoFx(since) {
+    var hit = since < 2 ? Math.exp(-since*5.5) : 0, a = showAmt, drop = P >= 2 && P <= 4 || P >= 7 && P <= 10, b4 = (bi % 4 + 4) % 4, pix = 0, bang = 0, turn = 0, h = 0, i;
     if (drop) pix = P === 10 && pb >= 30 ? 1 : kick;
     else if (P === 1 && pb >= 28) pix = (pb - 28)/4;
     else if (P === 6 && pb >= 24) pix = .3 + .7*(bf*(pb >= 28 ? 4 : 2) % 1 < .5 ? 1 : 0);
@@ -724,7 +736,7 @@ a:hover{text-decoration-thickness:3px}
     else if ((P === 3 || P === 9) && pb % 16 < 2) turn = ez(pb % 16/2);
     if (P === 3 || P === 8) h = .15*Math.abs(Math.sin(Math.PI*bp));
     for (i = 0; i < 3; i++) hopArr[i] = a*(P === 10 ? .09*Math.abs(Math.sin(Math.PI*bp)) : b4 === i || b4 === 3 ? h : 0);
-    gl.uniform4f(U.uShow, a*sc.stage, a*kick*(drop ? 1 : P === 1 || P === 6 ? .4 : 0), a*bang, a*turn*6.2832);
+    gl.uniform4f(U.uShow, a*sc.stage, a*kick*(drop ? 1 : P === 1 || P === 6 ? .4 : 0) + 2*Math.sqrt(hit), a*bang + 2.6*hit, a*turn*6.2832);
     gl.uniform3fv(U.uHop, hopArr);
     gl.uniform2f(U.uPix, a*pix, P >= 7 && bi % 2 ? .2 : .13);
     gl.uniform3f(U.uTint, -2.3 + 4.6*((bf/4 % 1 + 1) % 1), a*sc.sweep, a*sc.red);
@@ -1030,24 +1042,137 @@ a:hover{text-decoration-thickness:3px}
       put(snap(fw[o], g), snap(fw[o + 1], g), fw[o + 2], 10, fw[o + 7], a*l*Math.sqrt(l)*(.8 + .3*Math.sin(T*17 + i)));
     }
   }
-  // one frame of the show: build the list of sparks, then draw them in one go
-  function drawShow(dt, asp, scale, mvp) {
-    var a = showAmt*(P === 6 && pb >= 31 ? .08 : 1);   // the song drops out for one beat before the second drop, and so do the lights
-    if (!a) {   // the show is over or was never on: clear the stage once, then do nothing
-      if (staged) { staged = false; shells.length = 0; comets.length = 0; lastBeat = -1; crew.forEach(function (d) { d.inn = 0; }); for (var i = 0; i < FN; i++) fw[i*8 + 5] = fw[i*8 + 6]; }
-      return;
+  // ------------------------------------------------------------------------------------------------------------
+  // The intro. Party mode opens like a film: seven and a half seconds between the press and the song.
+  //    0.0   lights out: the logo switches off like an old television, the floor goes dark, the black bars close in
+  //    1.0   a film leader counts 3, 2, 1
+  //    3.7   the card: JLM BRANDS PRESENTS, with a light passing over it
+  //    5.6   the jump: the card tears away into streaks of stars
+  //    7.6   the hit: a flash, the logo slams back together and the song starts. The title sits under it for a few seconds,
+  //          and the black bars stay closed until the dancers arrive
+  var INTRO = 7.6, slamAt = -100, bars = 0, barShown = 0, flShown = 0, dim = 1, warp = 0, warpPh = 0, scratchX = 0;
+  // the intro's soundtrack is made on the spot, not loaded: a power-down, three ticks, a horn, a riser, and the hit the song comes in on
+  var actx = null, master = null;
+  function score() {
+    var AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    try { actx = actx || new AC(); if (actx.resume) actx.resume(); } catch (e) { return; }
+    var t = actx.currentTime + .03, out = actx.createGain(), squash = actx.createDynamicsCompressor(), dark = actx.createBiquadFilter();
+    var noise = actx.createBuffer(1, actx.sampleRate, actx.sampleRate), nd = noise.getChannelData(0), i;
+    for (i = 0; i < nd.length; i++) nd[i] = Math.random()*2 - 1;
+    out.gain.value = .55; out.connect(squash); squash.connect(actx.destination); master = out;
+    dark.type = 'lowpass'; dark.frequency.value = 420; dark.connect(out);
+    function swell(g, at, len, peak, rise) {
+      g.gain.setValueAtTime(.0001, t + at); g.gain.exponentialRampToValueAtTime(peak, t + at + rise); g.gain.exponentialRampToValueAtTime(.0001, t + at + len);
     }
-    staged = true; an = 0;
-    if (bi !== lastBeat) { if (bi === lastBeat + 1) onBeat(asp); lastBeat = bi; }
-    if (burst !== heard) { heard = burst; if (a > .5) comet(asp); }   // every whisper in the song sends a comet over
-    drawStars(a*sc.stars); drawComets(a);
-    if (sc.sky > .01) drawAurora(a*sc.sky, asp);
-    if (sc.sun > .01) drawSun(sc.sun, a);
-    drawEq(a*sc.eq, asp, dt);
-    if (sc.beams > .01) drawBeams(a*sc.beams);
-    if (sc.ball > .01) drawBall(sc.ball, a, scale);
-    drawFireworks(dt, a);
-    dance(dt, asp, a);
+    function tone(type, f0, f1, at, len, peak, rise, to) {
+      var o = actx.createOscillator(), g = actx.createGain();
+      o.type = type; o.frequency.setValueAtTime(f0, t + at); o.frequency.exponentialRampToValueAtTime(f1, t + at + len);
+      swell(g, at, len, peak, rise); o.connect(g); g.connect(to || out); o.start(t + at); o.stop(t + at + len + .05);
+    }
+    function hiss(f0, f1, at, len, peak, rise) {
+      var s = actx.createBufferSource(), f = actx.createBiquadFilter(), g = actx.createGain();
+      s.buffer = noise; s.loop = true; f.type = 'bandpass'; f.Q.value = 1.2;
+      f.frequency.setValueAtTime(f0, t + at); f.frequency.exponentialRampToValueAtTime(f1, t + at + len);
+      swell(g, at, len, peak, rise); s.connect(f); f.connect(g); g.connect(out); s.start(t + at); s.stop(t + at + len + .05);
+    }
+    function horn(at, len, peak) { [55, 55.7, 82.4, 110].forEach(function (f) { tone('sawtooth', f, f*.97, at, len, peak, .09, dark); }); }
+    tone('triangle', 320, 30, 0, 1, .3, .02); tone('sine', 70, 28, 0, 1.3, .7, .02);                                            // lights out
+    for (i = 0; i < 3; i++) { tone('square', 1000, 1000, 1 + i*.9, .08, .1, .004); tone('sine', 130, 45, 1 + i*.9, .3, .5, .004); }   // 3, 2, 1
+    horn(3.7, 1.9, .3); tone('sine', 55, 40, 3.7, 1.9, .5, .05);                                                               // the card
+    hiss(250, 7000, 5.6, 2, .35, 1.95); tone('sawtooth', 70, 560, 5.6, 2, .07, 1.95);                                           // the jump
+    tone('sine', 120, 26, INTRO, 2.4, 1, .005); hiss(900, 120, INTRO, 1.3, .6, .005); horn(INTRO, 2.6, .22);                    // the hit
+  }
+  function hush() {
+    if (master) { try { master.gain.cancelScheduledValues(0); master.gain.setTargetAtTime(0, actx.currentTime, .04); } catch (e) {} master = null; }
+  }
+  // pixel letters, 5 squares by 7, one base-32 digit to a row
+  var FONT = { A: 'ehhvhhh', B: 'uhhuhhu', D: 'uhhhhhu', E: 'vgguggv', F: 'vgguggg', H: 'hhhvhhh', I: 'v44444v', J: '72222ic', L: 'ggggggv', M: 'hrllhhh', N: 'hpljhhh',
+    O: 'ehhhhhe', P: 'uhhuggg', R: 'uhhukih', S: 'fgge11u', T: 'v444444', '1': '4c4444e', '2': 'eh1248v', '3': 'u11e11u' };
+  // a line of pixel text centred at height cy. arrive runs 0 to 1 as the letters fly in from the left, leave as they tear away, and shine is where the light is passing
+  function write(str, cy, cell, a, arrive, leave, shine) {
+    var x0 = -(str.length*6 - 1)/2*cell, out = leave*leave*7, n = 0, i, r, c, g, row, x, y, r1, r2, e, lit;
+    for (i = 0; i < str.length; i++) {
+      g = FONT[str.charAt(i)];
+      if (!g) continue;
+      for (r = 0; r < 7; r++) {
+        row = parseInt(g.charAt(r), 32);
+        for (c = 0; c < 5; c++) if (row >> (4 - c) & 1) {
+          r1 = RND[n*7 & 255]; r2 = RND[n*13 + 5 & 255]; n++;
+          e = ez(arrive*1.6 - i/str.length*.6);
+          if (e <= 0) continue;
+          x = x0 + (i*6 + c + .5)*cell + (r1 - .5)*4*(1 - e); y = cy + (3 - r)*cell + (r2 - .5)*2.5*(1 - e);
+          lit = Math.exp(-Math.pow((x - shine)*2.2, 2));
+          put(x*(1 + out*(.3 + r1)), y*(1 + out*(.3 + r2)), 0, cell*125, Math.min(2, 1 + .5*r1 + lit), a*e*(1 - leave)*(.6 + .8*lit));
+        }
+      }
+    }
+  }
+  // one big character in the middle, each of its squares made of nine sparks
+  function glyph(ch, cell, a, grow) {
+    var g = FONT[ch], s = cell*grow/3, r, c, i, j;
+    for (r = 0; r < 7; r++) for (c = 0; c < 5; c++) if (parseInt(g.charAt(r), 32) >> (4 - c) & 1)
+      for (i = -1; i < 2; i++) for (j = -1; j < 2; j++) put(((c - 2)*3 + i*.86)*s, ((3 - r)*3 + j*.86)*s, 0, s*115, 1.2 + .8*RND[(r*5 + c)*9 + i*3 + j + 4 & 255], a*.6);
+  }
+  function drawIntro(it, asp, scale, a, dt) {
+    var hw = halfW(0, asp), fl = .8 + .2*Math.random(), i, j, u, n, th, r, on, cell, lv, p, len, al;
+    if (it >= 1 && it < 3.7) {            // the leader: a number, a ring with a hand sweeping round it, cross hairs, dust and a scratch
+      u = (it - 1)/.9; n = 3 - Math.floor(u); u -= Math.floor(u); r = 1.35*scale;
+      glyph(String(n), .2*scale, a*fl*Math.min(1, (1 - u)/.1), 1 + .35*Math.exp(-u*14));
+      for (i = 0; i < 96; i++) {
+        th = i/96*6.2832; on = i/96 < u;
+        put(Math.sin(th)*r, Math.cos(th)*r, 0, 7, on ? 2 : 1, a*fl*(on ? .55 : .14));
+        if (i % 2) put(Math.sin(th)*r*.82, Math.cos(th)*r*.82, 0, 6, 1, a*fl*.12);
+      }
+      th = u*6.2832;
+      for (i = 1; i < 14; i++) put(Math.sin(th)*r*i/14, Math.cos(th)*r*i/14, 0, 7, 2, a*fl*.45);
+      for (u = r + .12; u < Math.max(hw, 2.2); u += .12) { put(u, 0, 0, 5, 1, a*fl*.12); put(-u, 0, 0, 5, 1, a*fl*.12); put(0, u, 0, 5, 1, a*fl*.12); put(0, -u, 0, 5, 1, a*fl*.12); }
+      for (i = 0; i < 4; i++) put((Math.random() - .5)*2*hw, (Math.random() - .5)*3.6, 0, 4 + 7*Math.random(), 2, a*.3);
+      if (Math.random() < .06) scratchX = (Math.random() - .5)*2*hw;
+      for (i = 0; i < 30; i++) put(scratchX, -1.9 + i*.13, 0, 4, 2, a*fl*.14);
+    }
+    if (it >= 3.7 && it < 6.2) {          // the card
+      u = it - 3.7; lv = ez((it - 5.5)/.7); cell = Math.min(.075, hw*1.6/59);
+      write('JLM BRANDS', 2*cell, cell, a, u/.7, lv, -hw + (u - .7)*hw*2.4);
+      write('PRESENTS', -5*cell, cell*.55, a*ez((u - .6)/.5), 9, lv, 99);
+    }
+    if (it >= 5.5) {                      // the jump: stars pour out of the middle, faster and longer, towards a light
+      warpPh += dt*(.25 + 2.6*warp*warp);
+      for (i = 0; i < (small ? 90 : 180); i++) {
+        th = RND[i]*6.2832 + i; p = (RND[i + 60 & 255] + warpPh) % 1; r = .2 + p*p*7; len = (.04 + .8*warp)*r*.35; al = a*Math.min(1, (it - 5.5)*2)*(.25 + .75*p)*.8;
+        for (j = 0; j < 4; j++) put(Math.cos(th)*(r - len*j/3), Math.sin(th)*(r - len*j/3), -1, 5 + 5*p, 2 - j*.3, al*(1 - j/5));
+      }
+      put(0, 0, -1, 90*warp*warp, 2, a*warp*warp*.5);
+    }
+  }
+  // the title under the logo once it has landed
+  function drawTitle(since, asp, scale, a) {
+    var hw = halfW(0, asp), arr = (since - .6)/.9, lv = ez((since - 6.2)/1.2), y = -1.42*scale, cell;
+    if (portrait) { cell = Math.min(.034, hw*1.6/53); write('THE MIND', y, cell, a, arr, lv, 99); write('OF JOSEPH', y - 9*cell, cell, a, arr - .3, lv, 99); }
+    else { cell = Math.min(.034, hw*1.6/107); write('THE MIND OF JOSEPH', y, cell, a, arr, lv, -hw + (since - 2)*hw*1.6); }
+  }
+
+  // one frame of the intro or the show: build the list of sparks, then draw them in one go
+  function drawShow(dt, asp, scale, mvp, it, since) {
+    var a = showAmt*(P === 6 && pb >= 31 ? .08 : 1), sw = Math.max(0, 1 - S*1.8);   // the song drops out for one beat before the second drop, and so do the lights
+    an = 0;
+    if (it >= 0 && sw > 0) drawIntro(it, asp, scale, sw, dt);
+    if (!a) {   // the show is over or has not started: clear the stage once
+      if (staged) { staged = false; shells.length = 0; comets.length = 0; lastBeat = -1; crew.forEach(function (d) { d.inn = 0; }); for (var i = 0; i < FN; i++) fw[i*8 + 5] = fw[i*8 + 6]; }
+    } else {
+      staged = true;
+      if (bi !== lastBeat) { if (bi === lastBeat + 1) onBeat(asp); lastBeat = bi; }
+      if (burst !== heard) { heard = burst; if (a > .5) comet(asp); }   // every whisper in the song sends a comet over
+      drawStars(a*sc.stars); drawComets(a);
+      if (sc.sky > .01) drawAurora(a*sc.sky, asp);
+      if (sc.sun > .01) drawSun(sc.sun, a);
+      drawEq(a*sc.eq, asp, dt);
+      if (sc.beams > .01) drawBeams(a*sc.beams);
+      if (sc.ball > .01) drawBall(sc.ball, a, scale);
+      drawFireworks(dt, a);
+      if (since > .6 && since < 7.4) drawTitle(since, asp, scale, a);
+      dance(dt, asp, a);
+    }
     if (!an) return;
     gl.useProgram(aprog);
     gl.bindBuffer(gl.ARRAY_BUFFER, actBuf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, act.subarray(0, an*6));
@@ -1078,10 +1203,17 @@ a:hover{text-decoration-thickness:3px}
     var dt = Math.min(.05, (now - last)/1000 || .016); last = now;
     var nowS = now/1000;
     T += dt*(calm ? .25 : 1);
+    // the intro runs on the clock from the press; when it is over, the song starts on the hit
+    var it = mode === 1 ? nowS - introAt : -1;
+    if (it >= INTRO) { it = -1; startSong(); slamAt = nowS; burst = nowS; }
     fadeSound(dt); listen(dt);
     var target = window.scrollY/maxScroll()*LAST, k = calm ? 1 : 1 - Math.exp(-dt*3.2);
     S += (target - S)*k;
     clock(dt); scene(dt);
+    var sw = Math.max(0, 1 - S*1.8), since = nowS - slamAt, shake = since < 1.2 ? .03*Math.exp(-since*4) : 0;
+    warp = it > 5.6 ? ez((it - 5.6)/2)*sw : 0;
+    dim += ((it >= 0 ? 1 - sw : 1) - dim)*(1 - Math.exp(-dt*(it >= 0 ? 4 : 30)));
+    bars += ((!calm && (mode === 1 || mode === 2 && P < 1) ? sw : 0) - bars)*(1 - Math.exp(-dt*3));
     var km = 1 - Math.exp(-dt*7);
     mx += (tmx - mx)*km; my += (tmy - my)*km; mOn += (tOn - mOn)*km;
     pulse *= Math.exp(-dt*2.6);
@@ -1094,27 +1226,32 @@ a:hover{text-decoration-thickness:3px}
     drift(T);
     var asp = Wd/Ht, wide = asp > 1.3;
     var w2 = Math.max(0, 1 - Math.abs(S - 2));
-    var ry = mx*.3 + Math.sin(T*.2)*.1 + Math.sin(T*.5)*.12*w2, rx = -my*.16;
+    var ry = mx*.3 + Math.sin(T*.2)*.1 + Math.sin(T*.5)*.12*w2 + shake*Math.sin(nowS*61), rx = -my*.16 + shake*Math.sin(nowS*47);
     // the camera move between sections: push in, widen the lens, roll a little, then settle
     var fr = S - Math.floor(S), cut = calm ? 0 : Math.sin(Math.PI*fr), roll = calm ? 0 : .1*Math.sin(2*Math.PI*fr);
-    var lens = mul(mul(persp(.87 + .28*cut, asp, .1, 50), trans(0, wide ? 0 : .35, -4.3 + 1.2*cut)), rotZ(roll));
+    var lens = mul(mul(persp(.87 + .28*cut + .5*warp*warp, asp, .1, 50), trans(0, wide ? 0 : .35, -4.3 + 1.2*cut)), rotZ(roll));
     var mvp = mul(lens, mul(rotX(rx), rotY(ry)));
-    if (Math.abs(cut - cutShown) > .004) {
-      cutShown = cut;
-      barT.style.transform = barB.style.transform = 'scaleY(' + cut.toFixed(3) + ')';
-      var fl = cut*cut*cut; flare.style.transform = 'scaleX(' + fl.toFixed(3) + ')'; flare.style.opacity = (fl*.75).toFixed(3);
+    // the black bars and the streak of light: between sections, through the intro and the night scene, and on the hit
+    var barV = Math.max(cut, bars), flV = Math.max(cut*cut*cut, since < 2 ? Math.exp(-since*2.5) : 0);
+    if (Math.abs(barV - barShown) > .004 || Math.abs(flV - flShown) > .004) {
+      barShown = barV; flShown = flV;
+      barT.style.transform = barB.style.transform = 'scaleY(' + barV.toFixed(3) + ')';
+      flare.style.transform = 'scaleX(' + flV.toFixed(3) + ')'; flare.style.opacity = (flV*.75).toFixed(3);
     }
     var scale = Math.min(1, asp/1.05);
 
+    var flash = since < 1 ? Math.exp(-since*7) : 0;   // the hit lights the whole sky for a moment
+    gl.clearColor(.6*flash, .5*flash, .22*flash, 1);
     gl.clear(gl.COLOR_BUFFER_BIT);
     gl.useProgram(bprog);
     gl.bindBuffer(gl.ARRAY_BUFFER, bgBuf); gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 0, 0);
     gl.uniformMatrix4fv(BU.uMVP, false, mvp); gl.uniform1f(BU.uT, T); gl.uniform1f(BU.uSize, canvas.height*.0125);
     gl.uniform1f(BU.uLow, low); gl.uniform1f(BU.uHigh, high); gl.uniform1f(BU.uTravel, S*9 - travel);
-    gl.uniform4f(BU.uFx, showAmt*sc.tiles*kick, (bi % 2 + 2) % 2, showAmt, P >= 1 && P <= 10 && P !== 5 ? (bf/4 % 1)*4*BEAT*5 : 99);
+    gl.uniform3f(BU.uFx, showAmt*sc.tiles*kick, (bi % 2 + 2) % 2, showAmt); gl.uniform1f(BU.uDim, dim);
+    if (since < 2.5) gl.uniform2f(BU.uRing, since*9, 3*sw); else gl.uniform2f(BU.uRing, P >= 1 && P <= 10 && P !== 5 ? (bf/4 % 1)*4*BEAT*5 : 99, showAmt);
     gl.drawArrays(gl.POINTS, 0, bgCount);
     // the stage turns less than the logo does, so the dancers and the sun stay in the picture wherever the pointer is
-    drawShow(dt, asp, scale, showAmt ? mul(lens, mul(rotX(rx), rotY(ry*.35))) : mvp);
+    drawShow(dt, asp, scale, showAmt || it >= 0 ? mul(lens, mul(rotX(rx), rotY(ry*.35))) : mvp, it, since);
 
     if (ready) {
       if (ptMoved && S < .3) sweep(mvp, scale, nowS);
@@ -1134,14 +1271,16 @@ a:hover{text-decoration-thickness:3px}
       gl.uniform1f(U.uGlow, glowIdx); gl.uniform1f(U.uGlowAmt, glow);
       gl.uniform3fv(U.uCen, cenArr); gl.uniform3fv(U.uOff, offArr); gl.uniform1fv(U.uRot, rotArr);
       gl.uniform1f(U.uLow, low); gl.uniform1f(U.uHigh, high); gl.uniform1f(U.uBurst, burst);
-      logoFx();
+      logoFx(since);
+      var off = it >= 0 ? sw : 0;
+      gl.uniform3f(U.uCrt, off*ez(it/.3)*.985, off*ez((it - .25)/.4), 1 - off*ez((it - .55)/.3));
       gl.drawArrays(gl.POINTS, 0, count);
     }
 
     var near = Math.round(S);
     for (var i = 0; i < panels.length; i++) {
       var d = S - i, o = Math.max(0, 1 - Math.abs(d)*2.2);
-      panels[i].style.opacity = o.toFixed(3);
+      panels[i].style.opacity = (i ? o : o*dim).toFixed(3);   // the scroll hint steps aside for the intro
       panels[i].style.transform = 'translate3d(0,' + (-d*60).toFixed(1) + 'px,0)';
     }
     if (near !== cur) {
@@ -1170,6 +1309,7 @@ a:hover{text-decoration-thickness:3px}
       acc = 0; frames = 0; statAt = now;
     }
   }
+  cinema = !calm;   // the stage is up, so party mode can open with the intro
   requestAnimationFrame(frame);
 })();
 </script>
