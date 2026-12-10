@@ -195,7 +195,7 @@ a:hover{text-decoration-thickness:3px}
 
   var VS = [
     'attribute vec3 a0; attribute vec3 a1; attribute vec3 a3; attribute vec4 aSeed; attribute float aHit; attribute vec3 aCol;',
-    'uniform mat4 uMVP; uniform float uS, uT, uNow, uFloor, uSize, uPulse, uAspect, uMouseOn, uScale, uBlk, uRel, uThink, uForm, uGlow, uGlowAmt; uniform vec2 uMouse, uFly; uniform vec3 uOff[5]; uniform vec3 uCen[5]; uniform float uRot[5]; uniform float uLow, uHigh, uBurst;',
+    'uniform mat4 uMVP; uniform float uS, uT, uNow, uFloor, uSize, uPulse, uAspect, uMouseOn, uScale, uBlk, uRel, uThink, uForm, uGlow, uGlowAmt; uniform vec2 uMouse, uFly; uniform vec3 uOff[5]; uniform vec3 uCen[5]; uniform float uRot[5]; uniform float uLow, uHigh, uBurst; uniform vec4 uShow; uniform vec3 uHop, uTint; uniform vec2 uPix;',
     'varying vec3 vCol; varying float vA;',
     'float ez(float x){ x = clamp(x, 0., 1.); return x*x*(3. - 2.*x); }',
     'mat2 rot(float a){ float c = cos(a), s = sin(a); return mat2(c, -s, s, c); }',
@@ -267,6 +267,15 @@ a:hover{text-decoration-thickness:3px}
     '  float em = step(.9, aSeed.z)*mus*uLow;',
     '  float lift = fract(uT*.25*(.6 + s) + aSeed.y);',
     '  home.y += em*lift*1.1; home.x += em*sin(lift*6.2832 + s*20.)*.12;',
+    // surface + the show: the logo hops letter by letter, breaks into big pixels on the beat, bursts on the drops, turns, and lifts to hang over the stage
+    '  float ltr = step(-.53, a0.x) + step(.49, a0.x);',
+    '  home.y += mus*(ltr < .5 ? uHop.x : ltr < 1.5 ? uHop.y : uHop.z);',
+    '  home.xy += mus*uPix.x*.36*((floor(a0.xy/uPix.y) + .5)*uPix.y - a0.xy);',
+    '  home.xy *= 1. + mus*uShow.y*.035;',
+    '  home += mus*uShow.z*normalize(vec3(a0.xy, (s - .5)*.6) + 1e-4)*(.5 + 2.4*aSeed.y*aSeed.y);',
+    '  home.xz = rot(mus*uShow.w)*home.xz;',
+    '  home = home*(1. - .14*mus*uShow.x) + vec3(0., .3*mus*uShow.x, 0.);',
+    '  float swp = exp(-pow((a0.x - uTint.x)*2.2, 2.))*uTint.y*mus;',
     // the core: pixel squares leave the grid, orbit, and weave one of ten shapes while the mind thinks
     '  vec2 cell = floor(a3.xy/uBlk);',
     '  float ch = hash(cell), ch2 = hash(cell + 17.);',
@@ -306,15 +315,16 @@ a:hover{text-decoration-thickness:3px}
     // shipped: the selected logo glows and beats, the others dim
     '  float lit = (1. - step(.5, abs(aSeed.w - uGlow)))*uGlowAmt;',
     '  float halo = step(.94, fract(s*17.3));',
-    '  float ps = uSize*(0.55 + aSeed.y*0.9)*mix(1., .85, t01)*mix(1., .8, ship)*mix(1., mix(6., 3., t01), halo)*mix(1., .6, ship*halo)*(1. + .3*lit*ship)*(1. + mus*(.25*uLow + .6*ring))/max(clip.w, .05);',
+    '  float ps = uSize*(0.55 + aSeed.y*0.9)*mix(1., .85, t01)*mix(1., .8, ship)*mix(1., mix(6., 3., t01), halo)*mix(1., .6, ship*halo)*(1. + .3*lit*ship)*(1. + mus*(.25*uLow + .6*ring) + .5*swp)/max(clip.w, .05);',
     '  float bok = max(1., ps/(uSize*.4));',
     '  gl_PointSize = min(ps, uSize*3.2);',
     '  vec3 yel = vec3(1., .82, .12), wht = vec3(1., .96, .88);',
     '  vec3 base = mix(yel, wht, step(.82, aSeed.z));',
+    '  base = mix(mix(base, vec3(1., .16, .2), uTint.z*mus*(.55 + .45*sin(a0.y*3. + uT))), vec3(1.), swp);',
     '  vCol = mix(mix(mix(base, vec3(1.), ring*mus*.7), aCol, t01), mix(yel, wht, s), t12);',
     '  float flick = (.72 + .28*sin(uT*1.8 + ch*6.2832))*(1. + .35*uThink);',
     '  float shipA = 1.9*(1. - .4*uGlowAmt) + lit*(.9 + 2.2*(.8 + .2*sin(uT*5.)));',
-    '  vA = mix(.5, .07, halo)*mix(1., shipA, ship)*mix(1., flick*2.1, t12)*(1. + mus*(.5*uLow + 1.6*ring))*(1. - em*lift*.9)*(1. + .6*tr)/pow(bok, 1.3);',
+    '  vA = mix(.5, .07, halo)*mix(1., shipA, ship)*mix(1., flick*2.1, t12)*(1. + mus*(.5*uLow + 1.6*ring + .3*uShow.y) + 1.2*swp)*(1. - em*lift*.9)*(1. + .6*tr)/pow(bok, 1.3);',
     '}'
   ].join('\n');
   var FS = 'precision mediump float; varying vec3 vCol; varying float vA;' +
@@ -322,17 +332,20 @@ a:hover{text-decoration-thickness:3px}
 
   // background: a slow wave of dots running to the horizon, plus drifting motes
   var BVS = [
-    'attribute vec4 aP; uniform mat4 uMVP; uniform float uT, uSize, uLow, uHigh, uTravel; varying vec3 vCol; varying float vA;',
+    'attribute vec4 aP; uniform mat4 uMVP; uniform float uT, uSize, uLow, uHigh, uTravel; uniform vec4 uFx; varying vec3 vCol; varying float vA;',
     'void main(){',
     '  vec3 p = aP.xyz; vec3 col; float a; float sz;',
     '  if (aP.w < 0.) {',
     '    p.z = 1. - mod(1. - p.z + uTravel, 23.29);',
     '    float w = .26*sin(p.x*.7 + uT*.6) + .22*sin(p.z*.9 + uT*.5) + .12*sin((p.x + p.z)*1.3 - uT*.8);',
-    '    w = w*(1. + 1.5*uLow) + uHigh*.32*sin(length(p.xz - vec2(0., -5.))*2.4 - uT*5.);',
-    '    p.y = -2.6 + w;',
+    '    w = w*(1. + 1.5*uLow)*(1. - .5*uFx.z) + uHigh*.32*sin(length(p.xz - vec2(0., -5.))*2.4 - uT*5.);',
+    // the show: the floor settles into a dance floor, its squares light on alternate beats, and every bar sends a ring out from the stage
+    '    float tile = mod(floor((aP.x + 16.)/2.) + floor((1. - aP.z)/1.9408) + uFx.y, 2.)*uFx.x;',
+    '    float rg = exp(-pow((length(p.xz - vec2(0., -2.6)) - uFx.w)*1.3, 2.))*uFx.z*exp(-uFx.w*.22);',
+    '    p.y = -2.6 + w + rg*.22;',
     '    float crest = smoothstep(-.2, .45, w);',
-    '    col = mix(vec3(.85, .06, .14), vec3(1., .74, .12), crest*crest);',
-    '    a = (.8 + 1.1*crest)*(1. + .8*uLow + 1.3*uHigh)*smoothstep(-21., -9., p.z)*(1. - smoothstep(12., 16., abs(p.x)));',
+    '    col = mix(mix(vec3(.85, .06, .14), vec3(1., .74, .12), crest*crest), vec3(1., .88, .5), min(1., tile*.7 + rg*.6));',
+    '    a = (.8 + 1.1*crest)*(1. + .8*uLow + 1.3*uHigh + 3.*tile + 2.2*rg)*smoothstep(-21., -9., p.z)*(1. - smoothstep(12., 16., abs(p.x)));',
     '    sz = 1.5;',
     '  } else {',
     '    p.z = 1. - mod(1. - p.z + uTravel, 12.);',
@@ -345,6 +358,17 @@ a:hover{text-decoration-thickness:3px}
     '  gl_Position = uMVP*vec4(p, 1.);',
     '  gl_PointSize = uSize*sz/gl_Position.w;',
     '  vCol = col; vA = a;',
+    '}'
+  ].join('\n');
+
+  // the show: every spark of it is placed by the script each frame. x, y, z and size; then a shade (0 red, 1 gold, 2 white) and a brightness
+  var AVS = [
+    'attribute vec4 aP; attribute vec2 aC; uniform mat4 uMVP; uniform float uSize; varying vec3 vCol; varying float vA;',
+    'void main(){',
+    '  gl_Position = uMVP*vec4(aP.xyz, 1.);',
+    '  gl_PointSize = uSize*aP.w/gl_Position.w;',
+    '  vCol = aC.x < 1. ? mix(vec3(1., .13, .18), vec3(1., .82, .12), aC.x) : mix(vec3(1., .82, .12), vec3(1., .96, .88), aC.x - 1.);',
+    '  vA = aC.y;',
     '}'
   ].join('\n');
 
@@ -361,10 +385,12 @@ a:hover{text-decoration-thickness:3px}
   function uniforms(pr, names) { var u = {}; names.forEach(function (n) { u[n] = gl.getUniformLocation(pr, n); }); return u; }
   var prog = program(VS, ['a0', 'a1', 'a3', 'aSeed', 'aHit', 'aCol']);
   var bprog = program(BVS, ['aP']);
-  if (!prog || !bprog) { document.body.className = 'nogl'; return; }
-  var U = uniforms(prog, ['uMVP', 'uS', 'uT', 'uNow', 'uFloor', 'uSize', 'uPulse', 'uAspect', 'uMouseOn', 'uScale', 'uMouse', 'uBlk', 'uRel', 'uThink', 'uForm', 'uFly', 'uGlow', 'uGlowAmt', 'uOff', 'uCen', 'uRot', 'uLow', 'uHigh', 'uBurst']);
-  var BU = uniforms(bprog, ['uMVP', 'uT', 'uSize', 'uLow', 'uHigh', 'uTravel']);
-  gl.enableVertexAttribArray(0);
+  var aprog = program(AVS, ['aP', 'aC']);
+  if (!prog || !bprog || !aprog) { document.body.className = 'nogl'; return; }
+  var U = uniforms(prog, ['uMVP', 'uS', 'uT', 'uNow', 'uFloor', 'uSize', 'uPulse', 'uAspect', 'uMouseOn', 'uScale', 'uMouse', 'uBlk', 'uRel', 'uThink', 'uForm', 'uFly', 'uGlow', 'uGlowAmt', 'uOff', 'uCen', 'uRot', 'uLow', 'uHigh', 'uBurst', 'uShow', 'uHop', 'uTint', 'uPix']);
+  var BU = uniforms(bprog, ['uMVP', 'uT', 'uSize', 'uLow', 'uHigh', 'uTravel', 'uFx']);
+  var AU = uniforms(aprog, ['uMVP', 'uSize']);
+  gl.enableVertexAttribArray(0); gl.enableVertexAttribArray(1);
 
   var STRIDE = 16;
   var small = Math.min(window.innerWidth, window.innerHeight) < 600;
@@ -629,12 +655,414 @@ a:hover{text-decoration-thickness:3px}
   // on arrival: is the chat open for this visitor today?
   fetch('/api/ask').then(function (r) { return r.ok ? r.json() : null; }).then(settle).catch(function () {});
 
+  // ------------------------------------------------------------------------------------------------------------
+  // The show. With the sound on, the surface is a stage and the three minutes of the song are choreographed.
+  // The song is 124 beats a minute in phrases of 32 beats, and each phrase is its own scene:
+  //    0      night: the stars come out, an aurora hangs in the sky, comets cross, the equaliser wakes on the horizon
+  //    1      the dancers rise out of the floor one at a time
+  //    2-4    the first drop: lights, the dance floor, fireworks, then the mirror ball
+  //    5-6    the breakdown: lights out, lighters up, the sun comes up, the build, and one beat of dark
+  //    7-10   the second drop: the crowd joins, everything at once, and a last pose
+  //    11     the bow, and everyone falls back into the floor before the song starts over
+  // Everything here is sparks on a pixel grid, placed by put() and drawn in one pass.
+  var BEAT = 60/124, BEAT0 = .02, EQ = atob('TP3Kyoqm9kMjM27JsjZ4dt+GkiRombyGITeHmpx1ESabqopkETeWqnlkNu/d66uV60Q1l2dTwzaIl2ZTojREl1ZTMUnKh1ZDECRWd1dDETipiGdUI4y725l1v3REeGdT0jV3eXdToiVkV1ZDUTjcp0VCESVkVUUyATnbllQyETZlZlVDf9lmZlUy9ENEVDMhsiV1RDMhgiaqlUMhITaGQyIhETjNpkMhATZ1RDMhS/7Kypl090MzMyMhwjaYUyIRkiNWZDIRMTe5YyIRECaal1MRADeYUyERJt/Y3Lp160QzIiIR0iWIZDIRojRTIhERQTnMhTIQEDRVUyIQAUjJYyEQEnu5yqhkv3REMiIR4zRmVCIRojVkIhERYjjcl0IRETVkIhEQETnslkIQATVlVEQyf9p4ZmVD9CJEMyERsiV2QhERgSW7djIRITaWQhEQETndp0IQATZ1MiIRS/7Luall90MzMiERwzWHYyERkiNVQyERMUi5YyEQECabhkIQATenUhEAJc/J27t160MyIhIR0zWHZCIRoTRTIhERQUjbhTEQETRWQyEQAUjKdCEQEmupqYhkr5REMiIR4zRmZCIRojVUMhERYTjMpkIQETZ0IhEQAUjcpkIQATVUREMibup4dmZD9UNEMiIRsjWGQhERgSWZlTIRITeWQhEQETftp0IQATZ1MhEROv+82ql0+EMzMhERwzWYUyERkiNUUiERMTi5cyEAESRphTIQATenUyEAJb682qp17EQzMiIR0zWHZDIRojRTIhERQTjslTIQETVUMiEAAUnKdDEAElqZqYh0r6VEMyMh4zRWZCERojRVMhERYjfclUIQETV1MhEAETndlkIQATVUQzQybvuXl2dT9UMzMyIRsjV3UhERgSWKhTIRITaXQiEAESfLpVIQATZ1MhEAOf/L25p0+EMzIiERwjWIYyIRkiNVQyERMTfadCEQESR3dDIQATeoUxEAJL7M66uF3VRDMiIR0zSHYzIRoTRTMhERQjjslTIQETRTMhEAATnadCEQEkmYqGhTn6VVQyMh4zNWZDIRoTVlMhERYSfNljIQETV1MhEAETjtp0IQADVUMyIRXfypmHdT9EMzMyIRszWXQyERgiSYdjIRIUenQhEQATfMt0IQATaGMhEQKP/s26pl+DMzMiIRwjWYZDIRkiRDMiERMUjadCEQESR4dTEQATioUxEAI67M26t13VRUMiIR0zWIZDIRkyRUIhERQTjdlkIQESVTMhEAEUnchTIQEUiHh2dDn7ZVQyIh4zNmUyERoiVlMhERYSa8lTIRETaFMhEAATntlkIQADV0MiERXfyaqXhT9UMzMiERsjanUyERgiRoZDERITeoQyEQESbdp1IQATeWQhEQOO+826t1+UMzIiIRwjaIZDIRkiRDMiERMTnLdDEQESRpdTIQATi5UyEAE53K2qmF3mQzMiIR0zWIZDIRkiRUMhERQTjctlIQEDZkMhEAATnchTIQETd3hmZCn8dVVDQh4zNVUyERojV2QhERcifMtkIRETaGMhEAESfuplIQATVkMiIRXP26uZlk9TMzMhERsyaHQyERgiSHdTIRITepUyEAASaqlkIQATaGMhEAN+/s/LuF+UMzIiIRwjWIZDIRkTRTIhERMTncdTEQECRmYzEAAUi6YyEQI425y5mEznVEIiIR0jR3ZDIRkjVkMhERUTjelkIQEDVkMhEAATndlTEQETZ2dmVDj9hmVUQy40NVUyIRojV2QhERcSeslkIRITaFMhEQETnfpmIQATZlMiIRTP2runlj9jIjIhERszaHYyERgiRoZDIRITioYyEQECa7lkIQATeWQhEQJt/M+sqF6kQ0RG7qwzaJht+oojRmqv+WMjjcvL/MESVXvKyFEUi5vIp0Eou63MuGv3VFu6p100VomWdTojVlmGZTUjnNqYvNESZlh2dmETncqWdTETVmiplkf8h3eXhk5DNVeHhTojaGd1ZDgSarmHq7ITaGVVd3ETjduGUzETZ1VEQyS/677fyY9kQzdnVEs0aYZDMhkiNWZEZmMUiqZGmaETaqllMzAUenUzMiNt/c26p16zRDMzMhwjWYdDMhkiRTMyMiQTnthnrNESRVVDRFAUjKdTIiInu6yrt2v4REqqhm0zVnZUMiojVlMiIRYTjdt3zdITZkMzVWETntuFMiATVlVFQyftqHdWVD5DNFQzIRozaHUyIRgSa8pWq6ITemQ0d4ETneuXQzATZ1MiIiOv/L7vyX90QzdnVEszaIZDIhkjRWU0VWMUm6dWmpESa7llQzAUeHUyIiJb/s7LqE+0QzIiIRwzaJdEIRkjREMhIRQTjdl3zdEDVUVDRFAUm7hTMiEmm6m7qGv4RFmqhm00RnZUMiozV1QiIRYjfNpnzuITZ0MzZWETrut1MiATZkRDQyb+qIh2ZD9UM0QyIhsjZ4UyIRgSaapmmqITeHU0d4ESjNx1QzATZ2QyIiOv3K/uyo90Q0ZnVEwjWZZDIhkjNUVDRVITm7hWmqESV6hkQzEUi5YyIiJc3M7Ix17ERDMiIh0zSJdTMRoSVTMiIiUTnet4vdETVUQzRFATnMhUMiEWqXmqhlr5RWq6l240RoZUMysiZ0QyIRYSjOyHvdETZ1Q0VWETneyFMiATZkRDMybuqIh2dT9UNEQyIhszaZYyIRgSWallipITi5U0eIETjdyFQzATeGQiIiOf7M7+6Y+EMzZ3ZEwyaZdDIhkiREQzRUMTnLhnqrESWJh0Q0ATi5dCIiJM7bypp03URDMiIR0zWadUIRoiVTMiIiUTnvuIzdESVUMjRFEUnMpjMiEliXqZhkn6VWnLl25DRnZEQiszaFQiIRcTjuuXzdETaGQ0VmAUnuuVQzATZkMzMiXfyZpndT9UMzMiIRszaYZCIRgSWKh1mZITipZFiIESfcyGQzATeGQiIiOP/b/f2Y+ERDZ3ZEwjaZdDIikSRUMyREMTjblmu7ESWIh1Q0EUjKdCIiE67K2qt03VNEMiIR00WIdlMRojVlMiIRUjnuyHzeESVkMzRFEUntt1MiEViGh3dUn7ZWrLp240R2ZUQyojaHQyIRcSfe2XvdETeGQ0ZnETn92GUzADaFMyIiXfyaqHhT9UMzMyIRs0apYyIRgSWplliJIUmqY1iZETjeyoQzEUioUyIiKO/N/v2Y+UQkaHZUw0aZdUMhkjRDMyMzMUnspnrMECV5hkQ0EUnKdDIiI53Muqt1zWREMiIi00V5lVMRojV0MiIRUUnf2IvfETZkMzVVEUrut2QiEUeHh3dUj8dWzLp240RWZUQyojaGQyIhcTa8yYvMITeWQ0dnETj+2nQjATZ1MyIiXP2qqZhU9TMzMiIRsjaYZDIRgiRnZVZ4ITaoZFeIESSZp1QjAUd3QyIiN+/Jut2G+kMzZmVDwjWYZDMhkTRDMiIiQTW6dmqqETNVZTQ0ETmZZCIiE4y7qYhUzmRDMiIh0jSJZkIRojVkMhIRUTneyHvMETVUMzVVETjduGQiETZ2ZmZDj8dmy8p240NmZUQiojaXUyIRcie8uGrMEUeHQ0ZnEUje24UzAUaFMyIiTP26qqlU9TIzMiIRoka5dTIRgjRndlZ3IUjIhFiZESebyFQzAUiYZCIiJt/b/v6X6kREd3dUs0a7plMikjRUMyMzQjnsuGzMETVVZURFAUrahTIiEoy7upp0vmRkQ0z8wzWImL+4kkZ2mO+Xh3rty///h3Vlu5yHaHrt7Jt2h3Vmqopkftl33duI0zNVqHhkokeYmGdUhFeruYvcl4iWh2mIaHje64dVh4d2eXhTS/67u6qG9kQzeHhTsje5mHdkgjRmd1eIl4jJdmurd2aqqGVEiIm4ZUQzeM7d3+2n6kREiZhlwja7h2REkiVUQzMzh3nut43eh3VVVERFiIrrlkQzeIurqJh0v4RUQzMi0jSJdkNEkjZ1MyMid3jv2q7/h3VkQzVXaHr/yGVmh2VlRVVDbtln3duH5DNFZVQzokeoUyMzdDfKuYvbh4eoU0iIaGjuyXVEh3eVQyMiWv/Lual190QzIhIisja6dUNUgjVWZUZ3h4nJdWu7eGeZqFQ0iIi4YyIzaM/L7+yX3EQ0mahls0a7lkNEkjZFMiIiiIn8t43+h3VURDRFiIncpUNEd3uoqYdkr5VUMiIi0zR4hkNEokaFQiIidmjN2Z3/h3dkMzVmaYnu2WVmh3Z0REMybup23fuH5EJFVWRDskeYYyIzhFaJqHrciIinVFeJeHjN2nVEh4eFQzMzWv7K2ql1+DMzIhIRskeqhUNUkjRVVDVmiInKdXvLeHaZqFREiJnJYyIzeL66/u2X3EQ0mahlwzaql1NEkjVkMiIih3jtyZz/h3ZlRDRVeYrtlkNEeImWmHdUn5VUMyIi00R4dUREoTeGMiIidmjO2q3/l3eFQ0Z2aIruyWVmiHZkQzMyXuqYzuuY5ENEZlVDsjeqZDMzg0abl3nLiIi4VFiZaHfNyWVVh4eGQyMjSv/by6l1+DMyIhIRsjbKdURVkiRFUzRViInbhovLeHVodkQ0mInJZDIzeL3b/uyn3EQ0iahmwzaqdUM0ojVkMiIieHntyJ7/h3VkQzVViIrup1NEeHmZmGZUn7VUQzMi0zRndENDkkeGQyIid2jcyp3/l3h2Q0Z3WHjt2nZnl3ZkRDMibfuZ3uyH5UI0VVVDokeodDMzg0WYlmm6l4mpZFiZeGe8umRFmIiWUyMzWv/Ly6l1+EMyIhIhsjfMhURVkjRUQyNEiIvLl4vch2V4hkREiInJdDMzeK3KzdyX3VREiqh2wzaqdkREkjZ1MyIiiHndyp3/h3VlQzVVeYztqGREh2iXiHdUn7ZlQzMy40NnZTMzojeGQyIidmjd2Zv+mIh2Uzd3SHrfynZnh3ZlQzMjXeyo7+yX9TMzVmVDokepZTMzg0WId1mrmIm5ZGipeGfNuXREl4mWUzMzaO/cvLh2+TMyIiIisje7lkVFkTVUQzNEiIrclozth3VnhVVFmJrbhSMzd53LzduGzWREmal2wkaallREkjZlMyIieHne2Z3/l3ZkMzZmiIr+x1REh3d2Z2ZDj8dWVDMy40NXZUMzojeHQyIidlnNuJztmIeHU0iHaGr/uYZWh3Z2QyMzXP2q79yX9TMzZmVEsjeqZDMzgjVol3iJmIi6dGmpeGaryWRFmImYUzMzad/czal16kQzIiIiwjaqlkNFkTVEMiMziInduI3dh2VXZlRFiIrLlTIzeIyq3cyWvmQ0mql2wzWalmREokZlQiIieHn/6Z3+h3Z1Q0ZmeIruyWREh3ZmZlZDf9h3dayE5GVnZXVUoYaYVGVTdWe7yLv9l4eWVFiHaIm82srJh4dnypp0S/6r/+6X9kMzeIhkojerqvuFgjVnl5eYmJnKyfu6eHeL2bmqh4ioZYecae7Ku7mb6lRWdax1s1a6ho11klRlZZ2EeJn9qK3eh5VmZnhViJrcpauEd2VmzM2WEVNFvN6XAWWah3hUAVeFVGhDV3ne2q3vh3VlRFdneIrvuHVFh3Z2ZmZDfslnZmra1ENGZYyoo0eXiN2GdVe7yu7eiHd3qZyaaHje7JuIh3d2mHlkWv2q7+249kM0mIhkojeqqGdlgjVVmGh3iInJh3vMeHaauYhWiIiYiGdUaN/b7ct260QzZ2ZTs0a6mHdXkjVUZVVDeInut4zvh2VVZVZmiIrcl1RFd3uqu6uGroRFq6l200WJd1VFojd2RDQzZ3nuyZ3/h3ZlREZ4aIruunVWh3ZlVVUzfup3dmVE5DNEVEM0okeYVDM0dFWpp4u9h3iXVFiZaXjduZZXl4eWQiIzWv67/t2o9kNEd3ZUszeqhUNFgiVVZUV3iHr6lnq8eHbdp2VWiIi+pzRFaM+/u8lm20SYhzM0szbZmFVXkjTGhzMzaIn+yozvh2XFh0VWeIn8yVRFh4rYvJp1roSHvLqG0zS4mGVFkTbHhzMzdnjtyIzvh3a2eEZ3Z4j+2mZXh3a1Z0QzburJmWVF5EOYdkMzokfIpzM1hEa7qXm8h4epeZmpaHnc2ZdXh4enZlQ0af7a7+2o90RmeHdUskfLhURFgjVUZTVWiJnal3u9iGanl1VWh4jKZTM0d77ay7pm3ENUQyIiw0abl1VWkjVlMyIjeInuuI3fh3VlRDVWeJn+p1RGeHqHqap1rpRWu8qG0kRohURFkjaGQyIjdmjduY3vh3eFQ0aIaInuyXZWiHZ1QzMjbfqYl2dV5EM0QyIzokepdDM0dEWKqGmbiIi4VGiqaHe8yXZniIeXQyIjWP7M//+Y+DMzZ3dUsje7lkRGgiVVVDRViInch3vNh2WHl1VViInLhDM0aK7d3LiG3FQzMiIiwkWallVWkjZlMiIjeInuuZ3vh2ZlQzZWiIntt1RGeHiHiZlVn6VGu8uG0zR3ZVRFoieGQyIjhmjNuIzfh3iGQ0eIeIndyXZmh3Z1QzMjXeyamIdW9TNEQyIjskiqdDNFg0WIhmiqiIi4ZGqqeWe6yIVmiIinUzM0ae7N3+6p+EREZ4dUski8lkRWgjVUQzNFiInrhnzdd2WIl1VWmInZdDM1eK3KvLt13VQ0MiIiw0aallRXkjZ1MiIjd3nsuK3vh3ZkQ0ZniYr+t1VWiHiHeYhlj7ZWq8qH00NWZURFoTeHUyI0dli7yIzfh4eGQ0eJeYnt2mZXh3Z1QzMzXeyaiXhl9UMzQiIjoje5dDNFgzaIZleqiIi5ZGmbeHfLuYZniIiWUyI0ae/b7/656UQzV3dks0bLhURWgTVEQzNEeInrl4zeh2V3lVVWiIrbhTM1d53LrKqFzVRDMiIjwzWalkVWkjZlMiIjeHrsyKz/h3VkM0VneYr9t1VXh3d2Z2dUj8dWu8l340RWZURFojeXUyIzdlfMqpruiIeWREeJaIjuyXZnh3ZkQyIzXP27qol25UMzMhIioUi6dDNFgzV5h2iaiHjIZWqsd2a6qYZniIioYyI0ed/b//+p6TMzZ3dksjbKl0RWkTVUMyMzeIjsp4zeh2VmZERWiInahjRFh52ZzLh1zmNDMiIjwjSZl1VWkjd1MhIjeHneuZ3/h3Z1M0VneYrtx2VXh3ZmZmZUf8hm3MqH5DNmZFREojeYUyIkhVe7uYvNh4eGQ1eJeXjt2XZniHZ1V5vqS/6qud225lZFdbt0ooepdWZlgnZneImYiJnJh4q7d3ipuZdmh5m5eGZUeM697+2o6nVUeIdksli7lmVWkUhkRGVDeYrdp5zeh6ZndXdmiJnahVVVh4y5uZr7vnVVRYiEwmWah1d2kVWHZ0Zkd3nvvJ3vhnZ1Wnd3aZn+ypZmh4Z4eYdUftd4vsuH41NXaFVUokenV1ZEhVi6qazNh4iHVWmZaHns25Znl3eGREQzS/66ypy45jM0RI7ZoliqmO+XgjVmm/+YiIm6q768d3aay5yHl4mpmXl1aN3a396Z6kQ0qZl2wke6qXdmkiVUl1ZEeXrsuZzvh3ZVl1dmiIrcmGZWh4q5uqp1v4VEeGdU00WJh2dmojZlZ1ZDd3ndyp3/h3dlZVZoaXr+2WZnh3ZlZVVDbtp3vcuH40NFZVVEojeXZDM0hUasuHrcl4iXVGiaaGjs2Yh3l3iFQyMzSu7Lyap390QyMyIis0e7lkRWgjVWVEZnh4nJl6/sd2aahn+3iJi4dX91eL/c382o22ZUiIh1w3W6poyHkYZ1RWhDeZntqYzuh6V2aWdmiJrcqFZVh3qrqKp2r5VVVJp002SIhXl2omiGVFVEd2jNyZ3/h3Z2RH/YWYr+2I6Xh3aHVXpjbuqI3MyH5GRlZZtkoniodH10hEepmH/cmIioZZ+aaIjNyL6Hh4eXhdyEWv/butx390Q0VKlCske7lXhmgjRVVIdmiInahovMeGaXh2dWl4m6hFVEeL7c3t2o3EQ0iZhlw0arllVWkTVkQ0QzeHrvuIz/h3VUQ0VWiInsuFVVeHqah4hVn5VUQzM00jN4dURWokZ3QjMzd2jN2o3/h3d1Q1Z4WIn+yWZnh2ZlMzMzbeuIvdyY5ENEVVRDoTepdDM0hEaKqGrLiHmoVGmaaGfNymZXh3iHUzMzWf/MzKp290QzIiIiska8lkRGgjVVRDRViInchWvMd2V4hlRWiInKdTNEeL7Kvs253FREeJhlwjW5llVWkjZkMiIjd3nfyZ3/iGVUQ0VWeInruFVFeHiZmIZUn6ZEQzI00zRndURGokaGQyIjdmm+yYzviId3U0Z4WHntyXVXiHV1QzMzXeuHvcuY5EM0VVRDokapdDM0gzWYh3i6mIeoZGmaaHe82WZXiIinUyMzaf/My5t3+DMyIhISskbLhURWkjREQzNEmJnchXvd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okaGVTQzdmncupzvh3d1REVnd4nuynVmh3V1VEQzbuqHhmVV9EM0VDMzskeXZDNEhFeKp2rMh4iXVFeJeInd2odmh4eFQyMzWu7L//2o+EQzaHZEskeqhlRFkjRVZDVmiInadnvMiHZ5qHVViJnJZDM0eb7b6qp17ERDMiIiwjepl2VmkiVUMiMjeHns2Z3+h3ZVUzVViIrtlkRViImXqpl1n5VWvNqG0kSHdVRVojeGQyIjd2nt2qzuh3eGM0Z3aIr+yXVmh3VURDQzXuuYl3Zl9ENEMyIzsjeadDNFg0Z7pnm7mImoVFiaeGfNuXd3l3iHQzMzWv/M//65+EQzaHZUskfLhlRWkiRFRDRViIrbl4vciHWIhlVVmInJdDM0ab7b6puG3VRDMhIjwjaqhlVmojVUMiIieHrsuJ7+iHVkQzVViIrtp1RVeHmYqolln6VFvMqG0zNXZFRUojZ1QzIzd2ntyo3/l3eGQ0d3WIj/6nZmh3ZlQzMzbfypmHdl9UM0QyMzoke4dDNFhESJdWqql4mpZFmaaGjNynZnl4iXUyMzSe/M//2o+EMzaIdUsjfKh2VWkjRUQzNEmJq7qIvdd2V4h1VViInJdUNEeK3by6mG3VRUMiIjwjWahlVmkjZlQyIjiIrduY3/h3VlM0VWiYvduHVWiGeGiIhVn7ZVzMqH40NnZlVEojeGUzIzdmjcyZvuh4eHU0d4WHrO2pZnh3ZlRDMzXf2oqXhl9UM0MiIjskeqdENFgzWKp2mamIm5ZGiqeGfOyYZWl4iXUzM0aO/L7+2o+UQzaIdlsje7llVVkSVEQzM0iIrclovdh3VYhWVVmIrLhTNFeJ3MrKllzmQzMiIj0jaLplVWkjZ1MyIjiHrt2Z3/h3ZkMzZmiIr/x2VWh3Z2d3dkj8dWvcqH40NWZVREojaHVDIzdlm+qJzdl4eXU0iIaHjvyYZXh3Z2QzMzTP65qJh19TMzMiIisjeqdTRFgjV4h2eJmIi6ZWqqeGepp2VWh4mYUzMzeN/a3+2o6kQjeJdVwjaqhlRWkTVUMyMziYr7yYzeh3W6p1VViInPt0RFiIzOy5qFvnWKlzMz0jbKqVVWojW2lyIzeHj7yo3eh3a2hkVmeIr8ymVWh3a4mWZEfsim3MqH5DSmllREokbXhzM0dVfayYvdl3fWZ1iYaXj++5ZWl3bnmDMzXP3ayqp25TN3ZiIjkkbpp0RFgzWImGeIl5npiYm7eWi7ypZml4e3dlREaN/c/vyo6URleIdVkzbLhlRVkjRkVTMzeYn9uJzeh2V2ZkVVmJnblkRFiIy6y5l1znRVQzMz0zWYllVXkkaFQyMjZ3ns2a3vh3ZlREZneIruyGRWh2Z2ZmZEftlo3OuI40NGZVREojanVDM0dVe7yJu+h3iWVFeJaHnPyXZnh3d2ZYzqS/68ut3G5mVXd8qEooi7hXZlgnVmhoiHmIrIdnq7eHeZmHhWh6moiHhVaN7b//yp6mZFiJdlwmfLhnVGkkhlVGZDeYruuJ3eh3h2VWhmiIvcplRFh4uquZr8v4VVVIh10maKeGh2oliHZkdkd3rcyq3vh4Z2aYd3aIrvu5dWiHWJeGdUful4vNqH5FNVZ2ZEoleXVmZEhFabqb3Mh4mXVWupaXjduIZWh4iGQzQzS/7Lypq49jQzQ2/IskeZl96XgjRXq/6YeIm6us/MeHaoy5yGiIiou3p1aM7L3v2I60Q1mZh1w0e6undmkjVlqWZTaIrsup7vh3Vll2dmeIncuXdmaIqpu5plr5VleGdk0zSYmHhmoTeGaGZEh3jf2Y3vh3d2ZleIaIn+2XdXh3ZlVVUzbuuHzuqH5DNEZWVDokeYdUQ0hFWpqHrMh4ioVWmqaHje2ndWl4iWRDMjav/buplm90QzMzMiskjLhVRWgjRmZDVGiInMhnu9iGeqp1VVh4m6ZDM0d77b7v2X3EQ0iJd1wkaallVWkjVVQzMjeJnuuI3fh2VlREZWiInuplVGiHqZqIdUr5RVQzMz0jRphERGojaGQyMjdmnNuY3uh3d1Q0Z4d3n/2XZWiHVlREQzbeqJztuY5EM0VVREojepdDM0hEaKmGmrmIi4VWmreGje2nZWh4eHQyMjWP/L26p2+DQzMhISsje7hURXkiVVVDNViInch4vNh2aYl2VVmIi7hDQ0eL3M39un3EQ0iZhlwkaalVVWkjZVMyIid4nvup3fh3ZkQzZWiJrtqFRWeHmYmIdkn6VFQyM04zR3ZURGojeWQyI0hmjOuI3eh3iGU0eId4ne2ndWh3Z1QzMzXeua3tyY9UNEVVVEsjipZDM1g0V4h2iqiIm4ZGqqeGe72IZmiIiXUzMjaf/du7p3+ERDIiIiski8llRWgiVUMyRFiJnsh3zdiGZnh1VVmJjKdDM1eK3Jzs6X3VQ1iZh1w0Wal1RWkjZlQyIid3nuuZ3/h3VkQ0ZWiIr+t2VWiHiHl3dUn7ZWQzM04jNXZURGoTeHQiM0dmjNyZ3fh4eGU1eIeHju2nVXiHZ1QzIjXeyZ3uyY9UQzVWVDoje5dDM1hDaJd2ibiIjJZVqbeHfbyYZmiIimUzM0ae/s3LqH+UQzIhIisjbcllRWgTVEQiM0eInsp3zth2WIlmZWmInbhERFh5y6r82XzVREmrh1wjWqllVWkiZlQzIieHnuyq3/h4ZkM0ZneYn8uGZXh3Z2d2ZTj8dmVDQ000NWVERFojeHUyI0dmfOqZvuiIeWRFiIaHjtyYdnh3Z1RDMzXP277+2o9UMzVmVEskiqdUNFgzVod2iZiIi5ZWq8h2bJqYZWh4inZDM0ee/szLqH6jQzIiIisjbLl0VXkTVUMiMzeYn8p43eh2ZlZFVViInqlURFh42a3tuXzmNFmrl200WZl1VWkjZ1MyIjeHn9653/h3a5lUZneYr/2VZnh2Z9l2VEf8iKlkRF1DO4mEREojfZiDM0dVf7ynvNh3fXd0iJeWj8y3dmh4a2dzMzS/3K7/2o9UOFiWVEsjbKmERFkjWniFiIiInqh2q7d1jZ22Zmh4jYmDM0eN7s7Lp26kR5ZiMzskbLp1VWoiSFdzREeYruuZzeh3V3d4ZmiInsl3VViIu5zLqHvnV2q7mG0jWZl1VWojaFVTMid3jvu57vh3Z1VkZnaYn+yWVWl3ZmdWZDf9eGZVVF5ENVZTNFsjenVTM0hVfMyIrNh4iXVViJaGnryoZXiHeGUyMjS/27//659jNEZnZDskaqlkRFkjVodVV3iJnLdnq8eHerqGZWmImqZDM0ad7bzLt36kQzMiIiwjarplVXojVUQyIjeIrdma3vh2ZVVDRWiIrbhlVVeIqpy6uGvnREm6l200SJdlVWojZ2QyIjeGnd2p7/h3dlQ0ZoeHr+2WVXh3VlZUQzfuqGdVVF40NFUzNFsjenYzM0hUaKqHvMh4iXVGeZaGjt2Yd3mHeFUyIjVkRo//25ERIjZ3ZEATfLlURFEiRXVEV3iInahXvLeGaallVGmIi4dDM0ab/d25uH60RDQ136wzWqts+pkjZWmf+GeYrt7M/+h2VFzK2GiIrby4p2h3qrzKuGr5VFvMuG0zSHqWdmojeHmWZUd2nc6qz/h3d2iGd3WIr+2Hd3h3ZliXlkfuuIqYhl9DNEiGdUsjiYh2ZUhUequXrMiIioZmiZaWje2XZXh3eXZUQzau7c/v6p+EM0ZoZUsze6lkRWkiRmZVVmiInahnvNeGaYl1VWmIi5dDMzeL7czJp23FQzMzMi0kWsp1VXkjVlQyIziIn/uI3+iGVVRDRWiInst1RWeHmZmZl2r5VFqrqG0jR3dVRWokZ2UyMjd3jd2o3/h3d1Q0Z3WInuyXZnh2ZkRDMzbfuIh2dW5TNEQyIzsja5dDM0hEaal2rLiHioVFqaaGfM2mZXh3eHUyMjaf7b7+25+DQzZnZUske7hkVVkjVVRDRVmInbhmzceHWHhlRWl4jJdTM0eL67y5uG3VQ0MiIi0ja7p1VXkjZlMiIjeHrtyZ3+iHVUQ0VWh4nbyGVWeHiIqJd1n6VFqbl24zR3ZVRFokaGUyIjhmjOyoz+iId3U0d3aInuynZniHVlQzMjXfyXmHhl9UQ0QzIjokapdDM1gzR4h3i6h4eoZGmaaHeqyWZXiIeWQyMzaf/M/e6p+DMzZnZUske8hlRFkjRUQzNEiJnclnvdeGWHh1RViJjJdDQ0eK7L26p13VMzMiIiwzWahlVXojVlMiIjh4juyZ3+h3ZVQzVmeJnvplVWiHd3h3hkn7ZVqrqH0zRndVRFokaXUyMjhmjduIztiIeGU1iIZ3nt2pZniHV1QzMzXfypqYlm9UMjMiIjsjeodTNFgzaYdmiZh4i4ZGmbeGe8t3ZWiIiXUzMzaO+r//2o6UQzZ3dVsjarhlRWkjVUQzNEmJnrt3zdh3VnhVVViJjKhTM0eJ273Kp2zWREMiIjwzWrplVWkjZlMiIjd3rtyZ3/h3ZkMzZnd4n9qGVWiHd2hmZUj8dWvMp340NodVRFojaWQzMzhWiu2Y3eiIaGQ1iJZ4rcyXZmh4dlQiMja/2qqZhm9UMjMiIiszipdURFgjVndVeZiIm5ZXqreHaqqHVWiIiXUyMzaN/K/+2p6kQ0eIdVsje6hkRWkTREQyIziIjslozdh2VWZkVViInMhERFeIy4y6l2zmQ0MiIj0kWZllVWkjZlMyIjd3rrqJ3/h3ZVMkZneIn+uFVnh3ZlZlZEj8hmvMqH5ENFZVREoUeXUzM0dVe72Zvth4eGQ1iJZ3jtymZnh4d1QzMzXP66uphm9jMzMiIisje6dDRWgzRmhVaJiIm5ZXq7eHabqFVWiIiIUyM0aN/c//6o6kVEaIdlwjaqhmRWkiVUMyMzh4nst4zeh2VWdkVViIrbhTRFeIu5uplmvnNEMiIz0zWJdkVWoUZ0QiIjeHncqI3+h3ZlQ0ZnaIn8x2VniHZlVVZEf9lmzcuH5EREVWVEoiaXYzM0hVaat3vciIiWQ1iJaXjN2lZniHZ1QyMzW/7Kuqh29jMzIhEisje6hTRWgiRWdUd4eIm5ZHu8eWaqqpVFiIioUzM0aM/b/+256zREiZdlwkW6hlRWkjVEMyIzeHn8p43ueGZlU0VViInalkRFiIu4qqlVr4RUMiIz00SIlkVWoTZmMiIjd4rtyI7+h3dlQ0ZnaIn+uWZnh3ZWVlVDbtp4vsuX5DRFZWVEsjeXUzM0dFWamHrMmHiIVGmZaGndumZniHaGQyMzS//Ky6lm90QzMiIiska5dURWgiRGVDRmiIm6dXvMeGZ5mGVFmIinUyM0aM7M7+2o3EREiZhVwjaallVWojVUMyIiiIrcuI3uh3VUQ0VWl4nbhURGh4qoqJlkroVEQ137wjV4dr+oojZmif+WdmfL3O/+h3dlzK6HeHnc3JuXh2ZVqolkbup3zuyY5URFunhkoienqWdlhEWIynq7iHeXiHmZeHjLyYhnh3eFmXhUWv7Ly6t290Q0aGdTsiepiGdnkiRWd1ZliInKdnvMhmV4l2ZWmIinZVREd73K7t6o3EQzeZhlwjaZdlVWkjVTRDMieIntqY3+h3VUREVWiYnshkVGh3mXmYZUr5VlQzM00jNndURWojZ1RDMzd3i9uIzuh3Z0Q0d3aInuuHdoh3VkQzQzbeuY3tyY5DNDVVREojaoUzNEhEaKlnm7h4iXVFmaeGjMuIdXh3Z1QzMzWf/a6Zt29zQzMiIisjapdUVXkjVEQ0RViIm7dnzNeHWIhlRWl4i4YzM0Z77a/O6o3EREd5hlw0SphlZXkjVEMiIih4rdqJ7/l3VkQ0VWeIndplVGh3iHqHdUn6VEQzNE0zNWZUVWokV1QiI0dmnMqZ3ul4Z0Q0d4WYfsuGZnl3VVQzMzXeuJ3MyY9TIzRGREojaHVEM0g0WJdlm7l4eoVGmqeHe7mGZnl4aGQzM0Wf/b2bp2+EQzMhIis0aodUVWgjREMyREl4jbhXvteGV3dUVVl4jJYzNFeKzJ3M2XzVM0aKh1wzWZdVVXkjVUMiIiiIj9mJ3+h3VUM0VmiIjchlVWh3iGiHhUn7VUUzM040NWVDVGojV2QiM0hle5uJvul4eFQ0iIaGntuGZnh3VlQzMzXPyp3Nuo9UMjRFRDojeZZEQ1gzaHhWeql4e2VGmraGiallVXl4eWQyM0ee/b2ap2+TMzIiIiwjaqhVVXkjRTMjNEmInbloztiGVndEVVmIjKczNFd53KzN2XzVQ0eKh2wjWZdVVWkiVUMiIid3jet67/h3VTREZmiIjsplRGh2eGhndTn8dVUzQ04zNWUzRFoUWFQiI0hWeryJztl3d1Q0eJaHntuHZnl3dlMiMzXP2q7tyY9TMjRVVDsjaoZDRFgjVXZGiZh3inVWqreWappmZml4eVUyM0ad/c27uG6UMyIhIiwkaqdVZnkjRDMiMzmIjbh37eiGRmU0RVh4jKczNFiI3IzJyYvmQ1eKh20kSYZWZWkTVTMyIjd3rut57/lnVUNEZneYnttmVWhnZ2dmZDj8hlVERE40NFU0VVojaGQyM0dle7uIvel3d2Q1iJWXjLuHdnh3ZkQzMzS/667+yY9jNDRVVEszeoZTRFgjRmZVaIh4iYZWu7eWeqmWZmh4iHUyM0aN/c+qx26jRDMhIiwkaqdVVnkiRDMiIziIi7pn3uiGVVVDRWiIm6dDNFiIu427yGvnNEmal200R4hWVnkiVUMzIjh3jNt53vh3VVQ0ZneIjst1VWh3VlVVUzf9l2ZVVF5DMlVDNEojaWUyM0dUaqpovdiIeGQ1iJWGfLt3d4h4Z0QyMzW/677v2p9kMzVmZUsjapZENFgjRXZFaIiIi5ZHuseGeqllZWh4eXQzM0aN/t3LyG60QyIhIiwjW5hkVnkjQzMiIziIrsl53uh3VWVDVWiIradTRFeIupu7p3voNVmrl20zSIdFVWkjVkMiIjd3nMx63/l3ZlMkZnaIrtt1ZWh3VVVUQzftqGdlVF5DNFUzREokaGQyM0dFeMtXrMh4iGQ1iKeHfr12Znh3dlQiIzWv/K//6o90MkV3ZUs0e5dURVgjRGZEZ3iIjKZXy8iHaJhlVWiIiXUzM0eM/dzKpl60MzIhIiwjWYdUZnkTVUMiIjiInNp43vd3VVQzVWiYnahERFd4qomap2r4VFq7l20zSIZURWkjVkQjIjd3rcqIz/l4ZkM0Z3WYnOp1Vnh4VVMiMzRCIiIjv7EREjMp+4ASElde2GASIlqMyFESEkmZxlERIkvJpkASEkqolkAREkuWdUAREkqGdUAREkl2dDABEkh2ZDABIjh1VDABEjd2ZDABETiIZTABEjiWZTABEjd3dTABETeGZDABEjZlZCABESZlUyABESVTQyABESVEQyAAESRDMiAAESRDQyAAERRDMiAAARRDMhAAERRDMhAAERNDMhAAARMzMhAAERIzMhAAARMzMiAAARMyMiAAARMyMhAAARMyIhAAABIyIhAAARMyIRAAABIyIRAAABIyIRAAABIiIRAAABIiIRAAABIiERAAABIiERAAABIiERAAABIiERAAABIhERAAABIhERAAABIhEQAAABEhEQAAABEhEQAAAAEhEQAAABEhEQAAABEREAAAABEREAAAABEhEAAAABEREAAAABEREAAAABEREAAAABEREAAAAAEREAAAABEREAAAABEREAAAABEREAAAABEREAAAAAEREAAAAAEREAAAAAEREAAAABEREAAAAAEREAAAAAEREAAAAAEREAAAAAERAAAAAAERAAAAAAERAAAAAAERAAAAAAERAAAAAAERAAAAAAEQAAAAAAERAAAAAAEQAAAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA'), EQF = 15, EQB = 12;
+  var song = 0, showAmt = 0, bf = 0, bi = 0, bp = 0, kick = 0, P = -1, pb = 0, lastBeat = -1, travel = 0, heard = burst;
+  var sc = { stage: 0, eq: 0, stars: 0, sky: 0, beams: 0, tiles: 0, ball: 0, sun: 0, red: 0, sweep: 0 }, scT = {};
+  var hopArr = new Float32Array(3), RND = new Float32Array(256);
+  for (var ri = 0; ri < 256; ri++) RND[ri] = Math.random();
+  function ez(x) { x = x < 0 ? 0 : x > 1 ? 1 : x; return x*x*(3 - 2*x); }
+  function snap(v, g) { return Math.round(v/g)*g; }
+  // half the width of what the camera sees at depth z
+  function halfW(z, asp) { return (4.3 - z)*.465*asp; }
+  // how loud one of the twelve bands is right now, 0 to 1
+  function eqAt(band) {
+    var i = Math.min(EQ.length*2/EQB - 1, Math.max(0, (song*EQF) | 0))*EQB + band, c = EQ.charCodeAt(i >> 1);
+    return (i & 1 ? c & 15 : c >> 4)/15;
+  }
+  // the same wave the floor's dots ride, so the dancers can bob on it
+  function floorAt(x, z) {
+    var w = .26*Math.sin(x*.7 + T*.6) + .22*Math.sin(z*.9 + T*.5) + .12*Math.sin((x + z)*1.3 - T*.8);
+    return -2.6 + w*(1 + 1.5*low)*(1 - .5*showAmt) + high*.32*Math.sin(Math.sqrt(x*x + (z + 5)*(z + 5))*2.4 - T*5);
+  }
+  // the song's clock: the audio's own time, smoothed so it moves every frame
+  function clock(dt) {
+    var on = !calm && !amb.paused && vol > 0;
+    if (on) { var ct = amb.currentTime; song += dt; if (Math.abs(song - ct) > .12) song = ct; else song += (ct - song)*.06; }
+    showAmt += ((on ? Math.min(1, vol/.7)*Math.max(0, 1 - S*1.8) : 0) - showAmt)*(1 - Math.exp(-dt*3));
+    if (showAmt < .004) showAmt = 0;
+    bf = (song - BEAT0)/BEAT; bi = Math.floor(bf); bp = bf - bi; kick = Math.exp(-bp*4.5);
+    P = Math.floor(bf/32); pb = bf - P*32;
+  }
+  // what each scene has switched on; every one of these eases in and out
+  function scene(dt) {
+    var drop = P >= 2 && P <= 4 || P >= 7 && P <= 10, e = 1 - Math.exp(-dt*2.2), k;
+    scT.stage = P >= 1 && P <= 10 || P === 0 && pb > 24 || P === 11 && pb < 9 ? 1 : 0;
+    scT.eq = P < 0 || P > 10 ? 0 : P === 0 ? Math.min(.7, pb/24) : 1;
+    scT.stars = drop ? .35 : 1;
+    scT.sky = P <= 0 || P === 11 ? 1 : P === 1 ? .6 : P === 5 ? .8 : 0;
+    scT.beams = drop ? 1 : 0;
+    scT.tiles = drop ? 1 : P === 6 && pb >= 16 ? .5 : 0;
+    scT.ball = P === 3 || P === 4 || P === 8 || P === 9 ? 1 : 0;
+    scT.sun = P === 5 ? .1 + .5*pb/32 : P === 6 ? .6 + .4*pb/32 : P >= 7 && P <= 10 ? 1 : P === 11 ? Math.max(0, 1 - pb/14) : 0;
+    scT.red = P === 5 || P === 6 && pb < 24 ? .85 : 0;
+    scT.sweep = P === 4 || P === 9 || P === 10 ? 1 : 0;
+    for (k in scT) sc[k] += (scT[k] - sc[k])*e;
+    travel += dt*showAmt*(P === 10 ? 4 : P >= 7 && P <= 9 ? 3 : P === 4 ? 2.2 : P === 2 || P === 3 ? 1.2 : 0);
+  }
+  // what the logo itself does: [stage, kick, burst, turn], the three letters' hops, the pixel grid, and the colour sweep
+  function logoFx() {
+    var a = showAmt, drop = P >= 2 && P <= 4 || P >= 7 && P <= 10, b4 = (bi % 4 + 4) % 4, pix = 0, bang = 0, turn = 0, h = 0, i;
+    if (drop) pix = P === 10 && pb >= 30 ? 1 : kick;
+    else if (P === 1 && pb >= 28) pix = (pb - 28)/4;
+    else if (P === 6 && pb >= 24) pix = .3 + .7*(bf*(pb >= 28 ? 4 : 2) % 1 < .5 ? 1 : 0);
+    else if (P === 6 && pb >= 16) pix = .6*kick;
+    if ((P === 2 || P === 7 || P === 11) && pb < 8) bang = 1.15*Math.exp(-pb*1.3);
+    else if (P === 1 && pb >= 28) bang = -.1*(pb - 28)/4;
+    else if (P === 6 && pb >= 24) bang = -.22*(pb - 24)/8;
+    else if (P === 10 && pb >= 30) bang = -.15*(pb - 30)/2;
+    if (P === 5 && pb < 8) turn = ez(pb/8);
+    else if ((P === 3 || P === 9) && pb % 16 < 2) turn = ez(pb % 16/2);
+    if (P === 3 || P === 8) h = .15*Math.abs(Math.sin(Math.PI*bp));
+    for (i = 0; i < 3; i++) hopArr[i] = a*(P === 10 ? .09*Math.abs(Math.sin(Math.PI*bp)) : b4 === i || b4 === 3 ? h : 0);
+    gl.uniform4f(U.uShow, a*sc.stage, a*kick*(drop ? 1 : P === 1 || P === 6 ? .4 : 0), a*bang, a*turn*6.2832);
+    gl.uniform3fv(U.uHop, hopArr);
+    gl.uniform2f(U.uPix, a*pix, P >= 7 && bi % 2 ? .2 : .13);
+    gl.uniform3f(U.uTint, -2.3 + 4.6*((bf/4 % 1 + 1) % 1), a*sc.sweep, a*sc.red);
+  }
+
+  var AMAX = small ? 4500 : 7500, act = new Float32Array(AMAX*6), an = 0, actBuf = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, actBuf); gl.bufferData(gl.ARRAY_BUFFER, act, gl.DYNAMIC_DRAW);
+  function put(x, y, z, size, shade, a) {
+    if (an >= AMAX || a < .004) return;
+    var o = an++*6; act[o] = x; act[o + 1] = y; act[o + 2] = z; act[o + 3] = size; act[o + 4] = shade; act[o + 5] = a;
+  }
+
+  // the pixel puppet: ten hinged parts made of square cells, each part listed as [the part it hangs from, where its hinge sits on that part].
+  // 0 torso, 1 head, 2-3 left arm, 4-5 right arm, 6-7 left leg, 8-9 right leg
+  var JOINT = [[-1, 0, 0], [0, 0, 8], [0, -4, 8], [2, 0, -5], [0, 4, 8], [4, 0, -5], [-1, -2, 0], [6, 0, -6], [-1, 2, 0], [8, 0, -6]];
+  function puppet(style, shirt) {
+    var c = [], R = Math.random, x, y;
+    function box(part, x0, y0, x1, y1, shade, a) {
+      for (var by = y0; by < y1; by++) for (var bx = x0; bx < x1; bx++) c.push(part, bx + .5, by + .5, shade, a, R(), R());
+    }
+    box(0, -3, 0, 3, 8, shirt, 1);
+    box(1, -1, 0, 1, 1, 1.75, .8);
+    for (y = 1; y < 7; y++) for (x = -3; x < 3; x++) if (y !== 4 || (x !== -2 && x !== 1)) c.push(1, x + .5, y + .5, 1.75, .9, R(), R());
+    box(2, -1, -5, 1, 0, shirt, .9); box(3, -1, -6, 1, 0, 1.75, .8);
+    box(4, -1, -5, 1, 0, shirt, .9); box(5, -1, -6, 1, 0, 1.75, .8);
+    box(6, -1, -6, 1, 0, 1, .6); box(7, -1, -6, 1, 0, 1, .6); box(7, -2, -7, 1, -6, 1.9, .8);
+    box(8, -1, -6, 1, 0, 1, .6); box(9, -1, -6, 1, 0, 1, .6); box(9, -1, -7, 2, -6, 1.9, .8);
+    if (style === 0) box(1, -3, 7, 3, 8, 1, .8);                                              // short hair
+    if (style === 1) { box(1, -5, 7, 5, 8, 1, 1); box(1, -2, 8, 2, 10, 1, 1); }               // a cowboy hat
+    if (style === 2) { box(1, -4, 0, -3, 7, 1, .8); box(1, 3, 0, 4, 7, 1, .8); box(1, -3, 7, 3, 8, 1, .8); box(0, -4, -2, 4, 0, shirt, .9); box(0, -5, -3, 5, -2, shirt, .9); }  // long hair and a skirt
+    if (style === 3) box(1, -1, 7, 1, 9, .3, 1);                                              // a mohawk
+    return { cells: new Float32Array(c), cur: new Float32Array(14), inn: 0 };
+  }
+  // a pose is fourteen numbers: 0-9 the angle of each part, 10 a step sideways, 11 height off the floor, 12 a turn on the spot, 13 how tall the torso stands.
+  // Limbs hang straight down at 0 and swing anticlockwise as the angle grows.
+  function plie(ps, a) { ps[6] -= .45*a; ps[7] += .9*a; ps[8] += .45*a; ps[9] -= .9*a; }
+  var ROBOT = [[-1.57, -1.57, 1.57, -1.57], [-1.57, 1.57, 1.57, 1.57], [-.3, 1.5, .3, -1.5], [-1.57, -1.57, 1.57, 1.57]];
+  // the moves, each a function of the beat u; k is the dancer's place in the line
+  function pose(m, u, k, ps) {
+    var s1 = Math.sin(Math.PI*u), bob = .5 + .5*Math.cos(2*Math.PI*u), hb = bob*bob, c, a, l, r, i;
+    for (i = 0; i < 13; i++) ps[i] = 0;
+    ps[2] = -.12; ps[4] = .12; ps[13] = 1;
+    switch (m) {
+      case 0:   // groove
+        plie(ps, .5*hb); ps[2] = -.2 - .12*hb; ps[3] = .5*hb; ps[4] = .2 + .12*hb; ps[5] = -.5*hb; ps[1] = .1*s1; ps[10] = .6*s1; break;
+      case 1:   // fist pump
+        plie(ps, .6*hb); ps[10] = 1.6*s1; ps[0] = .05*s1; ps[4] = 2 + .8*hb; ps[5] = 1.5*(1 - hb); ps[2] = -.75; ps[3] = 1.7; ps[1] = -.08*s1; break;
+      case 2:   // both arms up, swaying
+        plie(ps, .35*hb); ps[2] = -2.75 + .35*s1; ps[3] = .3*s1 - .15; ps[4] = 2.75 + .35*s1; ps[5] = .3*s1 + .15; ps[0] = .1*s1; ps[1] = .12*s1; ps[10] = -1.2*s1; break;
+      case 3:   // jump: in the air between beats, down on the beat
+        a = Math.abs(s1); c = Math.pow(1 - a, 3); ps[11] = 4.2*a; ps[2] = -.45 - 2.3*a; ps[4] = .45 + 2.3*a; ps[6] = -.4*a; ps[8] = .4*a; plie(ps, .8*c); ps[13] = 1 - .1*c; break;
+      case 4:   // point at the sky, then at the floor
+        c = ez(.5 + .9*Math.cos(Math.PI*u)); a = c*2 - 1; plie(ps, .45*hb); ps[4] = -.6 + 3.05*c; ps[2] = -.75; ps[3] = 1.7; ps[10] = 1.4*a; ps[0] = -.07*a; ps[1] = -.15*a; break;
+      case 5:   // the robot: a new shape on every beat, snapped into
+        c = Math.floor(u); a = ez((u - c)*4); l = ROBOT[((c - 1) % 4 + 4) % 4]; r = ROBOT[(c % 4 + 4) % 4];
+        for (i = 0; i < 4; i++) ps[2 + i] = l[i] + (r[i] - l[i])*a;
+        ps[1] = (c % 2 ? .2 : -.2)*a; ps[0] = c % 2 ? -.06 : .06; plie(ps, .3*(1 - a)); break;
+      case 6:   // knees up
+        l = Math.max(0, s1); r = Math.max(0, -s1); ps[6] = -l; ps[7] = 1.5*l; ps[8] = r; ps[9] = -1.5*r;
+        ps[4] = .4 + l; ps[5] = .9*l; ps[2] = -.4 - r; ps[3] = -.9*r; ps[11] = .9*Math.abs(s1); ps[0] = .06*s1; break;
+      case 7:   // clap over the head
+        plie(ps, .5*hb); ps[2] = -2.8; ps[3] = -.3 - .9*hb; ps[4] = 2.8; ps[5] = .3 + .9*hb; ps[10] = .8*s1; ps[1] = .08*s1; break;
+      case 8:   // a lighter held up, slowly
+        c = Math.sin(Math.PI*u/2); plie(ps, .15*hb); ps[4] = 2.95 + .28*c; ps[5] = .15*c; ps[2] = -.2; ps[0] = .07*c; ps[1] = .1*c; ps[10] = -.9*c; break;
+      case 9:   // spin
+        c = Math.min(1, (u/2 - Math.floor(u/2))*1.35); ps[12] = ez(c); ps[2] = -1.5; ps[3] = -.3; ps[4] = 1.5; ps[5] = .3; ps[11] = 1.5*Math.sin(Math.PI*c); plie(ps, .3*hb); break;
+      case 10:  // crouch, shaking, ready to go
+        plie(ps, 1.9); ps[2] = -.5; ps[3] = 1.3; ps[4] = .5; ps[5] = -1.3; ps[13] = .85; ps[10] = .25*Math.sin(u*37); break;
+      case 11:  // the last pose
+        ps[6] = -.3; ps[8] = .3;
+        if (k % 2) { ps[4] = 2.5; ps[2] = -.75; ps[3] = 1.7; ps[0] = -.05; ps[1] = -.12; } else { ps[2] = -2.6; ps[4] = 2.6; }
+        break;
+      case 12:  // the bow
+        plie(ps, .5); ps[13] = .5; ps[2] = -.9; ps[3] = .5; ps[4] = .9; ps[5] = -.5; break;
+      case 13:  // the wave, passed down the line
+        c = ((u - k*.5) % 4 + 4) % 4; a = c < 1.5 ? Math.sin(Math.PI*c/1.5) : 0;
+        ps[2] = -.3 - 2.5*a; ps[4] = .3 + 2.5*a; ps[11] = 3*a; plie(ps, .45*hb*(1 - a)); break;
+      case 14:  // line dance: four beats one way, a clap, four beats back
+        l = Math.max(0, s1); r = Math.max(0, -s1); ps[10] = 7*Math.sin(Math.PI*u/4); ps[6] = -.6*l; ps[7] = l; ps[8] = .6*r; ps[9] = -r; ps[11] = .5*Math.abs(s1);
+        if ((u % 4 + 4) % 4 >= 3) { ps[2] = -2.8; ps[3] = -.3 - .9*hb; ps[4] = 2.8; ps[5] = .3 + .9*hb; } else { ps[2] = -.5 - .3*s1; ps[3] = .8; ps[4] = .5 - .3*s1; ps[5] = -.8; }
+        break;
+      case 15:  // dab
+        ps[4] = 2.2; ps[2] = -1.9; ps[3] = -2.5; ps[1] = .35; ps[0] = .1; ps[6] = -.25; ps[8] = .25; break;
+    }
+  }
+  // every other dancer does the move the other way round
+  function mirror(ps, m) {
+    var i, t;
+    for (i = 2; i < 4; i++) { t = ps[i]; ps[i] = -ps[i + 2]; ps[i + 2] = -t; t = ps[i + 4]; ps[i + 4] = -ps[i + 6]; ps[i + 6] = -t; }
+    ps[0] = -ps[0]; ps[1] = -ps[1]; if (m !== 14) ps[10] = -ps[10];
+  }
+  // work down from the hips: where each part's hinge is and which way the part points. Returns how far to lift the puppet so its lower foot is on the floor.
+  var TF = new Float32Array(40), ANG = new Float32Array(10), PS = new Float32Array(14);
+  function rig(ps) {
+    for (var i = 0; i < 10; i++) {
+      var J = JOINT[i], jx = J[1], jy = J[2], pa = 0, px = 0, py = 0, pc = 1, sn = 0;
+      if (J[0] >= 0) { var o = J[0]*4; pa = ANG[J[0]]; px = TF[o]; py = TF[o + 1]; pc = TF[o + 2]; sn = TF[o + 3]; if (!J[0]) jy *= ps[13]; }
+      ANG[i] = pa + ps[i];
+      TF[i*4] = px + pc*jx - sn*jy; TF[i*4 + 1] = py + sn*jx + pc*jy; TF[i*4 + 2] = Math.cos(ANG[i]); TF[i*4 + 3] = Math.sin(ANG[i]);
+    }
+    return -Math.min(TF[29] - 7*TF[30], TF[37] - 7*TF[38]);
+  }
+  // one dancer, standing at x0 on the floor at depth z, each cell cs wide. While they arrive or leave, the cells travel between the floor and the body.
+  function drawDancer(d, x0, z, cs, a, lighter, mir) {
+    var ps = d.cur, lift = rig(ps), tw = Math.cos(6.2832*ps[12]), C = d.cells, gy = -2.5 + .3*(floorAt(x0, z) + 2.6), size = cs*125, i, o, x, y, X, Y, e;
+    for (i = 0; i < C.length; i += 7) {
+      o = C[i]*4; x = C[i + 1]; y = C[i + 2]; if (!o) y *= ps[13];
+      e = ez(d.inn*1.7 - C[i + 5]*.7);
+      if (e <= 0) continue;
+      X = (TF[o] + TF[o + 2]*x - TF[o + 3]*y)*tw + ps[10]; Y = TF[o + 1] + TF[o + 3]*x + TF[o + 2]*y + lift + ps[11];
+      X += (C[i + 6] - .5)*16*(1 - e); Y = Y*e + C[i + 5]*1.5*(1 - e);
+      put(x0 + X*cs, gy + Y*cs, z, size, C[i + 3], a*e*C[i + 4]*.55);
+    }
+    if (lighter > .01 && d.inn > .9) {
+      o = mir ? 12 : 20; e = .7 + .3*Math.sin(T*23 + x0*7);
+      X = x0 + ((TF[o] + TF[o + 3]*6.9)*tw + ps[10])*cs; Y = gy + (TF[o + 1] - TF[o + 2]*6.9 + lift + ps[11])*cs;
+      put(X, Y + cs, z, size*1.2, 2, a*lighter*e); put(X, Y + 2*cs, z, size, 1.3, a*lighter*e*.8); put(X, Y + 1.5*cs, z, size*6, 1.2, a*lighter*.09);
+    }
+  }
+  // the crew: five out front, seven more behind them for the second drop
+  var crew = [[2, 2], [0, .35], [1, 1], [3, 1.5], [2, .35], [0, 1], [2, 1.4], [3, .5], [0, 2], [1, 1], [2, .5], [0, 1.4]].map(function (c) { return puppet(c[0], c[1]); });
+  // the set list: which move the front line is doing at this point in the song
+  function frontMove(k, n) {
+    var h = pb >= 16;
+    switch (P) {
+      case 1: return pb >= 28 ? 10 : 0;
+      case 2: return pb >= 30 ? 15 : h ? 2 : 1;
+      case 3: return h ? 6 : 4;
+      case 4: return h ? 3 : 13;
+      case 5: return 8;
+      case 6: return pb >= 26 ? 10 : h ? 7 : 5;
+      case 7: return h ? 1 : 3;
+      case 8: return h ? 4 : 14;
+      case 9: return (pb/4 | 0) % n === k ? 9 : 7;     // one bar each in the light while the rest clap
+      case 10: return pb >= 30 ? 10 : pb >= 24 ? 9 : h ? 3 : pb >= 8 ? 13 : 2;
+      case 11: return pb < 4 ? 11 : 12;
+    }
+    return 0;
+  }
+  function crowdMove() { return P === 6 ? 10 : P === 8 ? 2 : P === 9 ? 7 : P === 10 ? (pb >= 30 ? 10 : pb >= 16 ? 3 : 1) : P === 11 ? (pb < 4 ? 11 : 12) : 3; }
+  function dance(dt, asp, a) {
+    var nF = asp > 1.25 ? 5 : asp > .7 ? 4 : 3, nB = asp > 1.25 ? 7 : asp > .7 ? 5 : 4, ease = 1 - Math.exp(-dt*16), i, j, d, front, n, k, m, z, sp, cs, want, mir, solo;
+    for (i = 0; i < crew.length; i++) {
+      d = crew[i]; front = i < 5; k = front ? i : i - 5; n = front ? nF : nB; mir = k % 2 === 1;
+      z = front ? -2.6 : -6.3 - (k % 2)*.6;
+      sp = Math.min(front ? 1.75 : 2.3, halfW(z, asp)*(front ? 1.75 : 1.95)/n); cs = Math.min(.055, sp/19);
+      want = k < n && showAmt > .3 && (front ? P >= 2 && P <= 10 || P === 1 && pb >= 2 + k*3.2 || P === 11 && pb < 8 : P >= 7 && P <= 10 || P === 6 && pb >= 29 || P === 11 && pb < 7);
+      j = d.inn;
+      d.inn += Math.max(-dt/1.4, Math.min(dt/(front ? 1.6 : .9), (want ? 1 : 0) - d.inn));
+      if (d.inn <= 0) continue;
+      m = front ? frontMove(k, n) : crowdMove();
+      pose(m, bf + (front ? 0 : RND[i]*.12), k, PS);
+      if (mir) mirror(PS, m);
+      if (j > 0) for (j = 0; j < 14; j++) d.cur[j] += (PS[j] - d.cur[j])*ease; else d.cur.set(PS);   // limbs ease into each new move
+      d.cur[12] = PS[12];
+      solo = front && P === 9 ? (m === 9 ? 1.35 : .7) : front ? 1 : .6;
+      drawDancer(d, (k - (n - 1)/2)*sp, z, cs, a*solo, m === 8 ? 1 : 0, mir);
+    }
+  }
+
+  // night sky: pixel stars, the big ones drawn as plus signs, and comets
+  var STARS = [], comets = [];
+  for (ri = 0; ri < (small ? 60 : 130); ri++) STARS.push(snap((Math.random() - .5)*42, .13), snap(-2 + Math.random()*12, .13), Math.random(), Math.random());
+  function drawStars(a) {
+    for (var i = 0; i < STARS.length; i += 4) {
+      var x = STARS[i], y = STARS[i + 1], r = STARS[i + 2], tw = .5 + .5*Math.sin(T*(.6 + 2*r) + STARS[i + 3]*40), al = a*(.22 + .75*tw*tw)*(1 + 1.5*high);
+      put(x, y, -18, 11, 1 + STARS[i + 3], al);
+      if (r > .8) { al *= .5; put(x - .15, y, -18, 8, 1.5, al); put(x + .15, y, -18, 8, 1.5, al); put(x, y - .15, -18, 8, 1.5, al); put(x, y + .15, -18, 8, 1.5, al); }
+    }
+  }
+  // the aurora: curtains of pixels hanging in the sky, breathing with the low end of the song
+  function drawAurora(a, asp) {
+    var hw = halfW(-16, asp), g = .26, n = Math.ceil(hw/g), i, j, x, y, h, m;
+    for (i = -n; i <= n; i += small ? 2 : 1) {
+      x = i*g;
+      m = .5 + .5*Math.sin(x*.55 + T*.33) + .35*Math.sin(x*1.7 - T*.21);
+      if (m < .25) continue;
+      y = 3.2 + .9*Math.sin(x*.4 + T*.17) + .4*Math.sin(x*1.1 - T*.29); h = Math.round((3 + 7*m)*(.6 + .8*low));
+      for (j = 0; j < h; j++) put(x, snap(y, g) + j*g, -16, small ? 24 : 14, .1 + 1.1*j/h, a*m*.75*(1 - j/h)*(.6 + .4*Math.sin(T*1.3 + i*1.9 + j*.5)));
+    }
+  }
+  function comet(asp) {
+    var dir = Math.random() < .5 ? 1 : -1, hw = halfW(-17, asp);
+    if (comets.length < 3) comets.push([song, -dir*hw*(.2 + .7*Math.random()), 3 + Math.random()*5, dir]);
+  }
+  function drawComets(a) {
+    for (var i = comets.length - 1; i >= 0; i--) {
+      var c = comets[i], age = song - c[0];
+      if (age < 0 || age > 1.6) { comets.splice(i, 1); continue; }
+      for (var j = 0; j < 16; j++) {
+        var t = age - j*.018, f = 1 - j/16;
+        put(snap(c[1] + c[3]*t*9, .16), snap(c[2] - t*3.2, .16), -17, 9 - j*.25, 2 - j/16, a*f*f*Math.sin(Math.PI*age/1.6));
+      }
+    }
+  }
+  // the equaliser on the horizon: the song's twelve bands, bass at the edges and treble in the middle, each bar with a cap that falls slowly
+  var EQN = 48, eqH = new Float32Array(EQN), eqCap = new Float32Array(EQN);
+  function drawEq(a, asp, dt) {
+    var z = -12, hw = halfW(z, asp) + .5, cell = .15, cols = small ? 1 : 2, size = small ? 22 : 15, j, c, k, d, v, x, n;
+    for (j = 0; j < EQN; j++) {
+      d = Math.abs(j - (EQN - 1)/2)/((EQN - 1)/2);
+      v = eqAt(Math.min(11, (1 - d)*12 | 0))*(6 + 8*d)*a;
+      eqH[j] += (v - eqH[j])*(1 - Math.exp(-dt*(v > eqH[j] ? 30 : 9)));
+      eqCap[j] = Math.max(eqCap[j] - dt*5, eqH[j]);
+      x = (j - (EQN - 1)/2)*.5;
+      if (a < .01 || Math.abs(x) > hw) continue;
+      n = Math.round(eqH[j]);
+      for (c = 0; c < n; c++) for (k = 0; k < cols; k++) put(x + (k - (cols - 1)/2)*cell, -2.6 + (c + .5)*cell, z, size, .15 + .08*c, a*.4);
+      for (k = 0; k < cols; k++) put(x + (k - (cols - 1)/2)*cell, -2.6 + (Math.round(eqCap[j]) + .5)*cell, z, size, 2, a*.5);
+    }
+  }
+  // the sun: rows of pixels that stay where they are while the disc climbs through them, the lower half cut into bands
+  function drawSun(up, a) {
+    var R = 2.8, g = small ? .28 : .2, z = -12.6, cy = -2.6 - R + up*R*1.55, size = g*86, y, x, dy, hw, sh, al = a*.2*(1 + .4*kick*sc.beams);
+    for (y = -2.6 + g/2; y < cy + R; y += g) {
+      dy = (y - cy)/R;
+      if (dy < -1 || dy < .3 && ((dy*4.5 + T*.12) % 1 + 1) % 1 < .12 + .3*(.3 - dy)) continue;
+      hw = Math.sqrt(1 - dy*dy)*R; sh = .05 + .55*(dy*.5 + .5);
+      for (x = g/2; x < hw; x += g) { put(x, y, z, size, sh, al); put(-x, y, z, size, sh, al); }
+    }
+  }
+  // stage lights: dots running down each beam to a pool on the floor. The beams swing, and jump to a new place on every bar
+  function drawBeams(a) {
+    for (var b = 0; b < (small ? 2 : 4); b++) {
+      var side = b % 2 ? 1 : -1, ax = side*(b < 2 ? 5.5 : 2.4), tx = side*2 + 4.5*Math.sin(T*(.5 + .13*b) + b*2.1 + Math.floor(bf/4)*1.7), j, u;
+      for (j = 0; j < 44; j++) {
+        u = (j/44 + T*.25) % 1;
+        put(ax + (tx - ax)*u + (RND[j + b*44] - .5)*(.07 + .55*u), 5.2 - 7.8*u, -8 + 4.5*u + (RND[j + 180] - .5)*.4*u, 9, b % 2 ? 2 : 1.2, a*.4*(1 - .5*u)*(.5 + kick));
+      }
+      for (j = 0; j < 12; j++) put(tx + Math.cos(j*.524)*.6, floorAt(tx, -3.5) + .02, -3.5 + Math.sin(j*.524)*.45, 10, 1.6, a*.45*(.5 + kick));
+    }
+  }
+  // the mirror ball: square facets turning on a sphere, lowered on a string, and the spots of light it throws around the room
+  function drawBall(down, a, scale) {
+    var r = .2*Math.max(.75, scale), cy = 1.43*scale + r + (1 - ez(down))*2.4, turn = T*.9, la, j, n, ph, th, cr, nx, ny, nz, gl2, t, x, y, z, al;
+    for (j = 1; j < 9; j++) put(0, cy + r + j*.1, 0, 3, 1, a*.22);
+    for (la = -3; la <= 3; la++) {
+      ph = la*.42; cr = Math.cos(ph); ny = Math.sin(ph); n = Math.max(1, Math.round(14*cr));
+      for (j = 0; j < n; j++) {
+        th = turn + j/n*6.2832 + la*.3; nz = cr*Math.cos(th);
+        if (nz < 0) continue;
+        nx = cr*Math.sin(th); gl2 = Math.pow(Math.max(0, nx*.5 + ny*.55 + nz*.67), 10);
+        put(nx*r, cy + ny*r, 0, 26*r, 1 + gl2, a*(.3 + 1.6*gl2));
+      }
+    }
+    for (j = 0; j < (small ? 12 : 24); j++) {
+      ph = (RND[j] - .5)*2.4 - .4; th = turn*.6 + RND[j + 40]*6.2832; cr = Math.cos(ph); ny = Math.sin(ph); nx = cr*Math.sin(th); nz = cr*Math.cos(th);
+      t = ny < -.05 ? Math.min(12, (-2.6 - cy)/ny) : 12; x = nx*t; y = cy + ny*t; z = nz*t;
+      if (z > .5) continue;
+      al = a*ez(down)*.22*(.5 + .7*kick);
+      put(x, y, z, 9, 2, al); put(x - .1, y, z, 6, 1.6, al*.6); put(x + .1, y, z, 6, 1.6, al*.6); put(x, y, z - .1, 6, 1.6, al*.6); put(x, y, z + .1, 6, 1.6, al*.6);
+    }
+  }
+  // fireworks: a shell climbs for one beat and bursts on the next, as a ball, two rings, a heart or a star. Each spark is kept as x, y, z, its speed, age, life and shade.
+  var FN = small ? 500 : 1100, fw = new Float32Array(FN*8), fwi = 0, shells = [], shellN = 0, staged = false;
+  function pop(x, y, z, shape, size) {
+    var n = small ? 50 : 110, R = Math.random, shade = shape === 2 ? .1 : shape === 3 ? 1 : [1, 1.7, .25][shellN++ % 3], i, t, r, dx, dy, o;
+    for (i = 0; i < n; i++) {
+      t = i/n*6.2832;
+      if (shape === 0) { r = Math.sqrt(R()); t = R()*6.2832; dx = r*Math.cos(t); dy = r*Math.sin(t); }
+      else if (shape === 1) { r = i % 3 ? 1 : .55; dx = r*Math.cos(t); dy = r*Math.sin(t); }
+      else if (shape === 2) { dx = Math.pow(Math.sin(t), 3); dy = (13*Math.cos(t) - 5*Math.cos(2*t) - 2*Math.cos(3*t) - Math.cos(4*t))/16; }
+      else { var v = i/n*10, c0 = Math.floor(v), f = v - c0, r0 = c0 % 2 ? .42 : 1, r1 = c0 % 2 ? 1 : .42, t0 = c0*.6283 + 1.5708, t1 = t0 + .6283;
+        dx = r0*Math.cos(t0)*(1 - f) + r1*Math.cos(t1)*f; dy = r0*Math.sin(t0)*(1 - f) + r1*Math.sin(t1)*f; }
+      o = (fwi++ % FN)*8;
+      fw[o] = x; fw[o + 1] = y; fw[o + 2] = z; fw[o + 3] = dx*size*3.2; fw[o + 4] = dy*size*3.2; fw[o + 5] = 0; fw[o + 6] = 1.3 + R()*.9; fw[o + 7] = shade + (shape ? 0 : R()*.5);
+    }
+  }
+  // how many shells burst on beat b of phrase p
+  function shellsFor(p, b) {
+    switch (p) {
+      case 2: return b === 0 ? 3 : b === 16 ? 2 : 0;
+      case 3: return b % 8 === 0 ? 1 : 0;
+      case 4: return b % 8 === 0 ? 2 : 0;
+      case 7: return b === 0 ? 5 : b % 4 === 0 ? 1 : 0;
+      case 8: return b % 8 === 0 ? 2 : 0;
+      case 9: return b % 4 === 0 ? 1 : 0;
+      case 10: return b >= 24 || b % 4 === 0 ? 2 : 0;
+      case 11: return b === 0 ? 7 : 0;
+    }
+    return 0;
+  }
+  // once as each beat arrives: send up the shells that should burst on the next one
+  function onBeat(asp) {
+    var nb = bi + 1, p = Math.floor(nb/32), b = nb - p*32, n = shellsFor(p, b), hw = halfW(-7, asp)*.82, i;
+    for (i = 0; i < n; i++) shells.push({ t: BEAT0 + bi*BEAT, x: ((i + .15 + .7*Math.random())/n - .5)*2*hw, y: 1.7 + 2.4*Math.random(), size: 1.25 + .7*Math.random(),
+      shape: p === 4 && b < 8 ? 2 : p === 8 ? 3 : p === 9 ? [2, 3, 1, 0][b >> 2 & 3] : p === 11 ? i % 4 : shellN % 3 === 2 ? 1 : 0 });
+    if ((P === 0 || P === 5 || P === 6 && pb < 16 || P === 11) && (bi % 4 + 4) % 4 === 2) comet(asp);
+  }
+  function drawFireworks(dt, a) {
+    var i, j, s, u, y, o, l, drag = Math.exp(-dt*3.2), g = .09;
+    for (i = shells.length - 1; i >= 0; i--) {
+      s = shells[i]; u = (song - s.t)/BEAT;
+      if (u < 0 || u >= 1) { if (u >= 1 && u < 3) pop(s.x, s.y, -7, s.shape, s.size); shells.splice(i, 1); continue; }
+      y = -2.6 + (s.y + 2.6)*(1 - (1 - u)*(1 - u));
+      for (j = 0; j < 5; j++) put(snap(s.x, g), snap(y - j*.16, g), -7, 9, 2 - j*.25, a*(1 - j/5));
+    }
+    for (i = 0; i < FN; i++) {
+      o = i*8;
+      if (fw[o + 5] >= fw[o + 6]) continue;
+      fw[o + 5] += dt; fw[o + 3] *= drag; fw[o + 4] = fw[o + 4]*drag - dt*.45; fw[o] += fw[o + 3]*dt; fw[o + 1] += fw[o + 4]*dt;
+      l = Math.max(0, 1 - fw[o + 5]/fw[o + 6]);
+      put(snap(fw[o], g), snap(fw[o + 1], g), fw[o + 2], 10, fw[o + 7], a*l*Math.sqrt(l)*(.8 + .3*Math.sin(T*17 + i)));
+    }
+  }
+  // one frame of the show: build the list of sparks, then draw them in one go
+  function drawShow(dt, asp, scale, mvp) {
+    var a = showAmt*(P === 6 && pb >= 31 ? .08 : 1);   // the song drops out for one beat before the second drop, and so do the lights
+    if (!a) {   // the show is over or was never on: clear the stage once, then do nothing
+      if (staged) { staged = false; shells.length = 0; comets.length = 0; lastBeat = -1; crew.forEach(function (d) { d.inn = 0; }); for (var i = 0; i < FN; i++) fw[i*8 + 5] = fw[i*8 + 6]; }
+      return;
+    }
+    staged = true; an = 0;
+    if (bi !== lastBeat) { if (bi === lastBeat + 1) onBeat(asp); lastBeat = bi; }
+    if (burst !== heard) { heard = burst; if (a > .5) comet(asp); }   // every whisper in the song sends a comet over
+    drawStars(a*sc.stars); drawComets(a);
+    if (sc.sky > .01) drawAurora(a*sc.sky, asp);
+    if (sc.sun > .01) drawSun(sc.sun, a);
+    drawEq(a*sc.eq, asp, dt);
+    if (sc.beams > .01) drawBeams(a*sc.beams);
+    if (sc.ball > .01) drawBall(sc.ball, a, scale);
+    drawFireworks(dt, a);
+    dance(dt, asp, a);
+    if (!an) return;
+    gl.useProgram(aprog);
+    gl.bindBuffer(gl.ARRAY_BUFFER, actBuf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, act.subarray(0, an*6));
+    gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 24, 0); gl.vertexAttribPointer(1, 2, gl.FLOAT, false, 24, 16);
+    gl.uniformMatrix4fv(AU.uMVP, false, mvp); gl.uniform1f(AU.uSize, canvas.height*.0125);
+    gl.drawArrays(gl.POINTS, 0, an);
+  }
+
   // knock off every spark the pointer or finger passed over since the last frame
   function sweep(mvp, scale, nowS) {
     var dx = ptX - prevX, dy = ptY - prevY, len2 = dx*dx + dy*dy, R2 = small ? 900 : 676;
+    var st = showAmt*sc.stage, shrink = (1 - .14*st)*scale, lift = .3*st*scale;   // over the stage the logo sits smaller and higher
     for (var k = 0; k < count; k++) {
       if (nowS - hit[k] < 15) continue;
-      var o = k*STRIDE, X = data[o]*scale, Y = data[o + 1]*scale, Z = data[o + 2]*scale;
+      var o = k*STRIDE, X = data[o]*shrink, Y = data[o + 1]*shrink + lift, Z = data[o + 2]*shrink;
       var cw = mvp[3]*X + mvp[7]*Y + mvp[11]*Z + mvp[15];
       var sx = ((mvp[0]*X + mvp[4]*Y + mvp[8]*Z + mvp[12])/cw*.5 + .5)*Wd - prevX;
       var sy = (.5 - (mvp[1]*X + mvp[5]*Y + mvp[9]*Z + mvp[13])/cw*.5)*Ht - prevY;
@@ -653,6 +1081,7 @@ a:hover{text-decoration-thickness:3px}
     fadeSound(dt); listen(dt);
     var target = window.scrollY/maxScroll()*LAST, k = calm ? 1 : 1 - Math.exp(-dt*3.2);
     S += (target - S)*k;
+    clock(dt); scene(dt);
     var km = 1 - Math.exp(-dt*7);
     mx += (tmx - mx)*km; my += (tmy - my)*km; mOn += (tOn - mOn)*km;
     pulse *= Math.exp(-dt*2.6);
@@ -668,7 +1097,8 @@ a:hover{text-decoration-thickness:3px}
     var ry = mx*.3 + Math.sin(T*.2)*.1 + Math.sin(T*.5)*.12*w2, rx = -my*.16;
     // the camera move between sections: push in, widen the lens, roll a little, then settle
     var fr = S - Math.floor(S), cut = calm ? 0 : Math.sin(Math.PI*fr), roll = calm ? 0 : .1*Math.sin(2*Math.PI*fr);
-    var mvp = mul(mul(mul(persp(.87 + .28*cut, asp, .1, 50), trans(0, wide ? 0 : .35, -4.3 + 1.2*cut)), rotZ(roll)), mul(rotX(rx), rotY(ry)));
+    var lens = mul(mul(persp(.87 + .28*cut, asp, .1, 50), trans(0, wide ? 0 : .35, -4.3 + 1.2*cut)), rotZ(roll));
+    var mvp = mul(lens, mul(rotX(rx), rotY(ry)));
     if (Math.abs(cut - cutShown) > .004) {
       cutShown = cut;
       barT.style.transform = barB.style.transform = 'scaleY(' + cut.toFixed(3) + ')';
@@ -680,8 +1110,11 @@ a:hover{text-decoration-thickness:3px}
     gl.useProgram(bprog);
     gl.bindBuffer(gl.ARRAY_BUFFER, bgBuf); gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 0, 0);
     gl.uniformMatrix4fv(BU.uMVP, false, mvp); gl.uniform1f(BU.uT, T); gl.uniform1f(BU.uSize, canvas.height*.0125);
-    gl.uniform1f(BU.uLow, low); gl.uniform1f(BU.uHigh, high); gl.uniform1f(BU.uTravel, S*9);
+    gl.uniform1f(BU.uLow, low); gl.uniform1f(BU.uHigh, high); gl.uniform1f(BU.uTravel, S*9 - travel);
+    gl.uniform4f(BU.uFx, showAmt*sc.tiles*kick, (bi % 2 + 2) % 2, showAmt, P >= 1 && P <= 10 && P !== 5 ? (bf/4 % 1)*4*BEAT*5 : 99);
     gl.drawArrays(gl.POINTS, 0, bgCount);
+    // the stage turns less than the logo does, so the dancers and the sun stay in the picture wherever the pointer is
+    drawShow(dt, asp, scale, showAmt ? mul(lens, mul(rotX(rx), rotY(ry*.35))) : mvp);
 
     if (ready) {
       if (ptMoved && S < .3) sweep(mvp, scale, nowS);
@@ -701,6 +1134,7 @@ a:hover{text-decoration-thickness:3px}
       gl.uniform1f(U.uGlow, glowIdx); gl.uniform1f(U.uGlowAmt, glow);
       gl.uniform3fv(U.uCen, cenArr); gl.uniform3fv(U.uOff, offArr); gl.uniform1fv(U.uRot, rotArr);
       gl.uniform1f(U.uLow, low); gl.uniform1f(U.uHigh, high); gl.uniform1f(U.uBurst, burst);
+      logoFx();
       gl.drawArrays(gl.POINTS, 0, count);
     }
 

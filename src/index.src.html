@@ -195,7 +195,7 @@ a:hover{text-decoration-thickness:3px}
 
   var VS = [
     'attribute vec3 a0; attribute vec3 a1; attribute vec3 a3; attribute vec4 aSeed; attribute float aHit; attribute vec3 aCol;',
-    'uniform mat4 uMVP; uniform float uS, uT, uNow, uFloor, uSize, uPulse, uAspect, uMouseOn, uScale, uBlk, uRel, uThink, uForm, uGlow, uGlowAmt; uniform vec2 uMouse, uFly; uniform vec3 uOff[5]; uniform vec3 uCen[5]; uniform float uRot[5]; uniform float uLow, uHigh, uBurst;',
+    'uniform mat4 uMVP; uniform float uS, uT, uNow, uFloor, uSize, uPulse, uAspect, uMouseOn, uScale, uBlk, uRel, uThink, uForm, uGlow, uGlowAmt; uniform vec2 uMouse, uFly; uniform vec3 uOff[5]; uniform vec3 uCen[5]; uniform float uRot[5]; uniform float uLow, uHigh, uBurst; uniform vec4 uShow; uniform vec3 uHop, uTint; uniform vec2 uPix;',
     'varying vec3 vCol; varying float vA;',
     'float ez(float x){ x = clamp(x, 0., 1.); return x*x*(3. - 2.*x); }',
     'mat2 rot(float a){ float c = cos(a), s = sin(a); return mat2(c, -s, s, c); }',
@@ -267,6 +267,15 @@ a:hover{text-decoration-thickness:3px}
     '  float em = step(.9, aSeed.z)*mus*uLow;',
     '  float lift = fract(uT*.25*(.6 + s) + aSeed.y);',
     '  home.y += em*lift*1.1; home.x += em*sin(lift*6.2832 + s*20.)*.12;',
+    // surface + the show: the logo hops letter by letter, breaks into big pixels on the beat, bursts on the drops, turns, and lifts to hang over the stage
+    '  float ltr = step(-.53, a0.x) + step(.49, a0.x);',
+    '  home.y += mus*(ltr < .5 ? uHop.x : ltr < 1.5 ? uHop.y : uHop.z);',
+    '  home.xy += mus*uPix.x*.36*((floor(a0.xy/uPix.y) + .5)*uPix.y - a0.xy);',
+    '  home.xy *= 1. + mus*uShow.y*.035;',
+    '  home += mus*uShow.z*normalize(vec3(a0.xy, (s - .5)*.6) + 1e-4)*(.5 + 2.4*aSeed.y*aSeed.y);',
+    '  home.xz = rot(mus*uShow.w)*home.xz;',
+    '  home = home*(1. - .14*mus*uShow.x) + vec3(0., .3*mus*uShow.x, 0.);',
+    '  float swp = exp(-pow((a0.x - uTint.x)*2.2, 2.))*uTint.y*mus;',
     // the core: pixel squares leave the grid, orbit, and weave one of ten shapes while the mind thinks
     '  vec2 cell = floor(a3.xy/uBlk);',
     '  float ch = hash(cell), ch2 = hash(cell + 17.);',
@@ -306,15 +315,16 @@ a:hover{text-decoration-thickness:3px}
     // shipped: the selected logo glows and beats, the others dim
     '  float lit = (1. - step(.5, abs(aSeed.w - uGlow)))*uGlowAmt;',
     '  float halo = step(.94, fract(s*17.3));',
-    '  float ps = uSize*(0.55 + aSeed.y*0.9)*mix(1., .85, t01)*mix(1., .8, ship)*mix(1., mix(6., 3., t01), halo)*mix(1., .6, ship*halo)*(1. + .3*lit*ship)*(1. + mus*(.25*uLow + .6*ring))/max(clip.w, .05);',
+    '  float ps = uSize*(0.55 + aSeed.y*0.9)*mix(1., .85, t01)*mix(1., .8, ship)*mix(1., mix(6., 3., t01), halo)*mix(1., .6, ship*halo)*(1. + .3*lit*ship)*(1. + mus*(.25*uLow + .6*ring) + .5*swp)/max(clip.w, .05);',
     '  float bok = max(1., ps/(uSize*.4));',
     '  gl_PointSize = min(ps, uSize*3.2);',
     '  vec3 yel = vec3(1., .82, .12), wht = vec3(1., .96, .88);',
     '  vec3 base = mix(yel, wht, step(.82, aSeed.z));',
+    '  base = mix(mix(base, vec3(1., .16, .2), uTint.z*mus*(.55 + .45*sin(a0.y*3. + uT))), vec3(1.), swp);',
     '  vCol = mix(mix(mix(base, vec3(1.), ring*mus*.7), aCol, t01), mix(yel, wht, s), t12);',
     '  float flick = (.72 + .28*sin(uT*1.8 + ch*6.2832))*(1. + .35*uThink);',
     '  float shipA = 1.9*(1. - .4*uGlowAmt) + lit*(.9 + 2.2*(.8 + .2*sin(uT*5.)));',
-    '  vA = mix(.5, .07, halo)*mix(1., shipA, ship)*mix(1., flick*2.1, t12)*(1. + mus*(.5*uLow + 1.6*ring))*(1. - em*lift*.9)*(1. + .6*tr)/pow(bok, 1.3);',
+    '  vA = mix(.5, .07, halo)*mix(1., shipA, ship)*mix(1., flick*2.1, t12)*(1. + mus*(.5*uLow + 1.6*ring + .3*uShow.y) + 1.2*swp)*(1. - em*lift*.9)*(1. + .6*tr)/pow(bok, 1.3);',
     '}'
   ].join('\n');
   var FS = 'precision mediump float; varying vec3 vCol; varying float vA;' +
@@ -322,17 +332,20 @@ a:hover{text-decoration-thickness:3px}
 
   // background: a slow wave of dots running to the horizon, plus drifting motes
   var BVS = [
-    'attribute vec4 aP; uniform mat4 uMVP; uniform float uT, uSize, uLow, uHigh, uTravel; varying vec3 vCol; varying float vA;',
+    'attribute vec4 aP; uniform mat4 uMVP; uniform float uT, uSize, uLow, uHigh, uTravel; uniform vec4 uFx; varying vec3 vCol; varying float vA;',
     'void main(){',
     '  vec3 p = aP.xyz; vec3 col; float a; float sz;',
     '  if (aP.w < 0.) {',
     '    p.z = 1. - mod(1. - p.z + uTravel, 23.29);',
     '    float w = .26*sin(p.x*.7 + uT*.6) + .22*sin(p.z*.9 + uT*.5) + .12*sin((p.x + p.z)*1.3 - uT*.8);',
-    '    w = w*(1. + 1.5*uLow) + uHigh*.32*sin(length(p.xz - vec2(0., -5.))*2.4 - uT*5.);',
-    '    p.y = -2.6 + w;',
+    '    w = w*(1. + 1.5*uLow)*(1. - .5*uFx.z) + uHigh*.32*sin(length(p.xz - vec2(0., -5.))*2.4 - uT*5.);',
+    // the show: the floor settles into a dance floor, its squares light on alternate beats, and every bar sends a ring out from the stage
+    '    float tile = mod(floor((aP.x + 16.)/2.) + floor((1. - aP.z)/1.9408) + uFx.y, 2.)*uFx.x;',
+    '    float rg = exp(-pow((length(p.xz - vec2(0., -2.6)) - uFx.w)*1.3, 2.))*uFx.z*exp(-uFx.w*.22);',
+    '    p.y = -2.6 + w + rg*.22;',
     '    float crest = smoothstep(-.2, .45, w);',
-    '    col = mix(vec3(.85, .06, .14), vec3(1., .74, .12), crest*crest);',
-    '    a = (.8 + 1.1*crest)*(1. + .8*uLow + 1.3*uHigh)*smoothstep(-21., -9., p.z)*(1. - smoothstep(12., 16., abs(p.x)));',
+    '    col = mix(mix(vec3(.85, .06, .14), vec3(1., .74, .12), crest*crest), vec3(1., .88, .5), min(1., tile*.7 + rg*.6));',
+    '    a = (.8 + 1.1*crest)*(1. + .8*uLow + 1.3*uHigh + 3.*tile + 2.2*rg)*smoothstep(-21., -9., p.z)*(1. - smoothstep(12., 16., abs(p.x)));',
     '    sz = 1.5;',
     '  } else {',
     '    p.z = 1. - mod(1. - p.z + uTravel, 12.);',
@@ -345,6 +358,17 @@ a:hover{text-decoration-thickness:3px}
     '  gl_Position = uMVP*vec4(p, 1.);',
     '  gl_PointSize = uSize*sz/gl_Position.w;',
     '  vCol = col; vA = a;',
+    '}'
+  ].join('\n');
+
+  // the show: every spark of it is placed by the script each frame. x, y, z and size; then a shade (0 red, 1 gold, 2 white) and a brightness
+  var AVS = [
+    'attribute vec4 aP; attribute vec2 aC; uniform mat4 uMVP; uniform float uSize; varying vec3 vCol; varying float vA;',
+    'void main(){',
+    '  gl_Position = uMVP*vec4(aP.xyz, 1.);',
+    '  gl_PointSize = uSize*aP.w/gl_Position.w;',
+    '  vCol = aC.x < 1. ? mix(vec3(1., .13, .18), vec3(1., .82, .12), aC.x) : mix(vec3(1., .82, .12), vec3(1., .96, .88), aC.x - 1.);',
+    '  vA = aC.y;',
     '}'
   ].join('\n');
 
@@ -361,10 +385,12 @@ a:hover{text-decoration-thickness:3px}
   function uniforms(pr, names) { var u = {}; names.forEach(function (n) { u[n] = gl.getUniformLocation(pr, n); }); return u; }
   var prog = program(VS, ['a0', 'a1', 'a3', 'aSeed', 'aHit', 'aCol']);
   var bprog = program(BVS, ['aP']);
-  if (!prog || !bprog) { document.body.className = 'nogl'; return; }
-  var U = uniforms(prog, ['uMVP', 'uS', 'uT', 'uNow', 'uFloor', 'uSize', 'uPulse', 'uAspect', 'uMouseOn', 'uScale', 'uMouse', 'uBlk', 'uRel', 'uThink', 'uForm', 'uFly', 'uGlow', 'uGlowAmt', 'uOff', 'uCen', 'uRot', 'uLow', 'uHigh', 'uBurst']);
-  var BU = uniforms(bprog, ['uMVP', 'uT', 'uSize', 'uLow', 'uHigh', 'uTravel']);
-  gl.enableVertexAttribArray(0);
+  var aprog = program(AVS, ['aP', 'aC']);
+  if (!prog || !bprog || !aprog) { document.body.className = 'nogl'; return; }
+  var U = uniforms(prog, ['uMVP', 'uS', 'uT', 'uNow', 'uFloor', 'uSize', 'uPulse', 'uAspect', 'uMouseOn', 'uScale', 'uMouse', 'uBlk', 'uRel', 'uThink', 'uForm', 'uFly', 'uGlow', 'uGlowAmt', 'uOff', 'uCen', 'uRot', 'uLow', 'uHigh', 'uBurst', 'uShow', 'uHop', 'uTint', 'uPix']);
+  var BU = uniforms(bprog, ['uMVP', 'uT', 'uSize', 'uLow', 'uHigh', 'uTravel', 'uFx']);
+  var AU = uniforms(aprog, ['uMVP', 'uSize']);
+  gl.enableVertexAttribArray(0); gl.enableVertexAttribArray(1);
 
   var STRIDE = 16;
   var small = Math.min(window.innerWidth, window.innerHeight) < 600;
@@ -629,12 +655,414 @@ a:hover{text-decoration-thickness:3px}
   // on arrival: is the chat open for this visitor today?
   fetch('/api/ask').then(function (r) { return r.ok ? r.json() : null; }).then(settle).catch(function () {});
 
+  // ------------------------------------------------------------------------------------------------------------
+  // The show. With the sound on, the surface is a stage and the three minutes of the song are choreographed.
+  // The song is 124 beats a minute in phrases of 32 beats, and each phrase is its own scene:
+  //    0      night: the stars come out, an aurora hangs in the sky, comets cross, the equaliser wakes on the horizon
+  //    1      the dancers rise out of the floor one at a time
+  //    2-4    the first drop: lights, the dance floor, fireworks, then the mirror ball
+  //    5-6    the breakdown: lights out, lighters up, the sun comes up, the build, and one beat of dark
+  //    7-10   the second drop: the crowd joins, everything at once, and a last pose
+  //    11     the bow, and everyone falls back into the floor before the song starts over
+  // Everything here is sparks on a pixel grid, placed by put() and drawn in one pass.
+  var BEAT = 60/124, BEAT0 = .02, EQ = atob('__EQ__'), EQF = 15, EQB = 12;
+  var song = 0, showAmt = 0, bf = 0, bi = 0, bp = 0, kick = 0, P = -1, pb = 0, lastBeat = -1, travel = 0, heard = burst;
+  var sc = { stage: 0, eq: 0, stars: 0, sky: 0, beams: 0, tiles: 0, ball: 0, sun: 0, red: 0, sweep: 0 }, scT = {};
+  var hopArr = new Float32Array(3), RND = new Float32Array(256);
+  for (var ri = 0; ri < 256; ri++) RND[ri] = Math.random();
+  function ez(x) { x = x < 0 ? 0 : x > 1 ? 1 : x; return x*x*(3 - 2*x); }
+  function snap(v, g) { return Math.round(v/g)*g; }
+  // half the width of what the camera sees at depth z
+  function halfW(z, asp) { return (4.3 - z)*.465*asp; }
+  // how loud one of the twelve bands is right now, 0 to 1
+  function eqAt(band) {
+    var i = Math.min(EQ.length*2/EQB - 1, Math.max(0, (song*EQF) | 0))*EQB + band, c = EQ.charCodeAt(i >> 1);
+    return (i & 1 ? c & 15 : c >> 4)/15;
+  }
+  // the same wave the floor's dots ride, so the dancers can bob on it
+  function floorAt(x, z) {
+    var w = .26*Math.sin(x*.7 + T*.6) + .22*Math.sin(z*.9 + T*.5) + .12*Math.sin((x + z)*1.3 - T*.8);
+    return -2.6 + w*(1 + 1.5*low)*(1 - .5*showAmt) + high*.32*Math.sin(Math.sqrt(x*x + (z + 5)*(z + 5))*2.4 - T*5);
+  }
+  // the song's clock: the audio's own time, smoothed so it moves every frame
+  function clock(dt) {
+    var on = !calm && !amb.paused && vol > 0;
+    if (on) { var ct = amb.currentTime; song += dt; if (Math.abs(song - ct) > .12) song = ct; else song += (ct - song)*.06; }
+    showAmt += ((on ? Math.min(1, vol/.7)*Math.max(0, 1 - S*1.8) : 0) - showAmt)*(1 - Math.exp(-dt*3));
+    if (showAmt < .004) showAmt = 0;
+    bf = (song - BEAT0)/BEAT; bi = Math.floor(bf); bp = bf - bi; kick = Math.exp(-bp*4.5);
+    P = Math.floor(bf/32); pb = bf - P*32;
+  }
+  // what each scene has switched on; every one of these eases in and out
+  function scene(dt) {
+    var drop = P >= 2 && P <= 4 || P >= 7 && P <= 10, e = 1 - Math.exp(-dt*2.2), k;
+    scT.stage = P >= 1 && P <= 10 || P === 0 && pb > 24 || P === 11 && pb < 9 ? 1 : 0;
+    scT.eq = P < 0 || P > 10 ? 0 : P === 0 ? Math.min(.7, pb/24) : 1;
+    scT.stars = drop ? .35 : 1;
+    scT.sky = P <= 0 || P === 11 ? 1 : P === 1 ? .6 : P === 5 ? .8 : 0;
+    scT.beams = drop ? 1 : 0;
+    scT.tiles = drop ? 1 : P === 6 && pb >= 16 ? .5 : 0;
+    scT.ball = P === 3 || P === 4 || P === 8 || P === 9 ? 1 : 0;
+    scT.sun = P === 5 ? .1 + .5*pb/32 : P === 6 ? .6 + .4*pb/32 : P >= 7 && P <= 10 ? 1 : P === 11 ? Math.max(0, 1 - pb/14) : 0;
+    scT.red = P === 5 || P === 6 && pb < 24 ? .85 : 0;
+    scT.sweep = P === 4 || P === 9 || P === 10 ? 1 : 0;
+    for (k in scT) sc[k] += (scT[k] - sc[k])*e;
+    travel += dt*showAmt*(P === 10 ? 4 : P >= 7 && P <= 9 ? 3 : P === 4 ? 2.2 : P === 2 || P === 3 ? 1.2 : 0);
+  }
+  // what the logo itself does: [stage, kick, burst, turn], the three letters' hops, the pixel grid, and the colour sweep
+  function logoFx() {
+    var a = showAmt, drop = P >= 2 && P <= 4 || P >= 7 && P <= 10, b4 = (bi % 4 + 4) % 4, pix = 0, bang = 0, turn = 0, h = 0, i;
+    if (drop) pix = P === 10 && pb >= 30 ? 1 : kick;
+    else if (P === 1 && pb >= 28) pix = (pb - 28)/4;
+    else if (P === 6 && pb >= 24) pix = .3 + .7*(bf*(pb >= 28 ? 4 : 2) % 1 < .5 ? 1 : 0);
+    else if (P === 6 && pb >= 16) pix = .6*kick;
+    if ((P === 2 || P === 7 || P === 11) && pb < 8) bang = 1.15*Math.exp(-pb*1.3);
+    else if (P === 1 && pb >= 28) bang = -.1*(pb - 28)/4;
+    else if (P === 6 && pb >= 24) bang = -.22*(pb - 24)/8;
+    else if (P === 10 && pb >= 30) bang = -.15*(pb - 30)/2;
+    if (P === 5 && pb < 8) turn = ez(pb/8);
+    else if ((P === 3 || P === 9) && pb % 16 < 2) turn = ez(pb % 16/2);
+    if (P === 3 || P === 8) h = .15*Math.abs(Math.sin(Math.PI*bp));
+    for (i = 0; i < 3; i++) hopArr[i] = a*(P === 10 ? .09*Math.abs(Math.sin(Math.PI*bp)) : b4 === i || b4 === 3 ? h : 0);
+    gl.uniform4f(U.uShow, a*sc.stage, a*kick*(drop ? 1 : P === 1 || P === 6 ? .4 : 0), a*bang, a*turn*6.2832);
+    gl.uniform3fv(U.uHop, hopArr);
+    gl.uniform2f(U.uPix, a*pix, P >= 7 && bi % 2 ? .2 : .13);
+    gl.uniform3f(U.uTint, -2.3 + 4.6*((bf/4 % 1 + 1) % 1), a*sc.sweep, a*sc.red);
+  }
+
+  var AMAX = small ? 4500 : 7500, act = new Float32Array(AMAX*6), an = 0, actBuf = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, actBuf); gl.bufferData(gl.ARRAY_BUFFER, act, gl.DYNAMIC_DRAW);
+  function put(x, y, z, size, shade, a) {
+    if (an >= AMAX || a < .004) return;
+    var o = an++*6; act[o] = x; act[o + 1] = y; act[o + 2] = z; act[o + 3] = size; act[o + 4] = shade; act[o + 5] = a;
+  }
+
+  // the pixel puppet: ten hinged parts made of square cells, each part listed as [the part it hangs from, where its hinge sits on that part].
+  // 0 torso, 1 head, 2-3 left arm, 4-5 right arm, 6-7 left leg, 8-9 right leg
+  var JOINT = [[-1, 0, 0], [0, 0, 8], [0, -4, 8], [2, 0, -5], [0, 4, 8], [4, 0, -5], [-1, -2, 0], [6, 0, -6], [-1, 2, 0], [8, 0, -6]];
+  function puppet(style, shirt) {
+    var c = [], R = Math.random, x, y;
+    function box(part, x0, y0, x1, y1, shade, a) {
+      for (var by = y0; by < y1; by++) for (var bx = x0; bx < x1; bx++) c.push(part, bx + .5, by + .5, shade, a, R(), R());
+    }
+    box(0, -3, 0, 3, 8, shirt, 1);
+    box(1, -1, 0, 1, 1, 1.75, .8);
+    for (y = 1; y < 7; y++) for (x = -3; x < 3; x++) if (y !== 4 || (x !== -2 && x !== 1)) c.push(1, x + .5, y + .5, 1.75, .9, R(), R());
+    box(2, -1, -5, 1, 0, shirt, .9); box(3, -1, -6, 1, 0, 1.75, .8);
+    box(4, -1, -5, 1, 0, shirt, .9); box(5, -1, -6, 1, 0, 1.75, .8);
+    box(6, -1, -6, 1, 0, 1, .6); box(7, -1, -6, 1, 0, 1, .6); box(7, -2, -7, 1, -6, 1.9, .8);
+    box(8, -1, -6, 1, 0, 1, .6); box(9, -1, -6, 1, 0, 1, .6); box(9, -1, -7, 2, -6, 1.9, .8);
+    if (style === 0) box(1, -3, 7, 3, 8, 1, .8);                                              // short hair
+    if (style === 1) { box(1, -5, 7, 5, 8, 1, 1); box(1, -2, 8, 2, 10, 1, 1); }               // a cowboy hat
+    if (style === 2) { box(1, -4, 0, -3, 7, 1, .8); box(1, 3, 0, 4, 7, 1, .8); box(1, -3, 7, 3, 8, 1, .8); box(0, -4, -2, 4, 0, shirt, .9); box(0, -5, -3, 5, -2, shirt, .9); }  // long hair and a skirt
+    if (style === 3) box(1, -1, 7, 1, 9, .3, 1);                                              // a mohawk
+    return { cells: new Float32Array(c), cur: new Float32Array(14), inn: 0 };
+  }
+  // a pose is fourteen numbers: 0-9 the angle of each part, 10 a step sideways, 11 height off the floor, 12 a turn on the spot, 13 how tall the torso stands.
+  // Limbs hang straight down at 0 and swing anticlockwise as the angle grows.
+  function plie(ps, a) { ps[6] -= .45*a; ps[7] += .9*a; ps[8] += .45*a; ps[9] -= .9*a; }
+  var ROBOT = [[-1.57, -1.57, 1.57, -1.57], [-1.57, 1.57, 1.57, 1.57], [-.3, 1.5, .3, -1.5], [-1.57, -1.57, 1.57, 1.57]];
+  // the moves, each a function of the beat u; k is the dancer's place in the line
+  function pose(m, u, k, ps) {
+    var s1 = Math.sin(Math.PI*u), bob = .5 + .5*Math.cos(2*Math.PI*u), hb = bob*bob, c, a, l, r, i;
+    for (i = 0; i < 13; i++) ps[i] = 0;
+    ps[2] = -.12; ps[4] = .12; ps[13] = 1;
+    switch (m) {
+      case 0:   // groove
+        plie(ps, .5*hb); ps[2] = -.2 - .12*hb; ps[3] = .5*hb; ps[4] = .2 + .12*hb; ps[5] = -.5*hb; ps[1] = .1*s1; ps[10] = .6*s1; break;
+      case 1:   // fist pump
+        plie(ps, .6*hb); ps[10] = 1.6*s1; ps[0] = .05*s1; ps[4] = 2 + .8*hb; ps[5] = 1.5*(1 - hb); ps[2] = -.75; ps[3] = 1.7; ps[1] = -.08*s1; break;
+      case 2:   // both arms up, swaying
+        plie(ps, .35*hb); ps[2] = -2.75 + .35*s1; ps[3] = .3*s1 - .15; ps[4] = 2.75 + .35*s1; ps[5] = .3*s1 + .15; ps[0] = .1*s1; ps[1] = .12*s1; ps[10] = -1.2*s1; break;
+      case 3:   // jump: in the air between beats, down on the beat
+        a = Math.abs(s1); c = Math.pow(1 - a, 3); ps[11] = 4.2*a; ps[2] = -.45 - 2.3*a; ps[4] = .45 + 2.3*a; ps[6] = -.4*a; ps[8] = .4*a; plie(ps, .8*c); ps[13] = 1 - .1*c; break;
+      case 4:   // point at the sky, then at the floor
+        c = ez(.5 + .9*Math.cos(Math.PI*u)); a = c*2 - 1; plie(ps, .45*hb); ps[4] = -.6 + 3.05*c; ps[2] = -.75; ps[3] = 1.7; ps[10] = 1.4*a; ps[0] = -.07*a; ps[1] = -.15*a; break;
+      case 5:   // the robot: a new shape on every beat, snapped into
+        c = Math.floor(u); a = ez((u - c)*4); l = ROBOT[((c - 1) % 4 + 4) % 4]; r = ROBOT[(c % 4 + 4) % 4];
+        for (i = 0; i < 4; i++) ps[2 + i] = l[i] + (r[i] - l[i])*a;
+        ps[1] = (c % 2 ? .2 : -.2)*a; ps[0] = c % 2 ? -.06 : .06; plie(ps, .3*(1 - a)); break;
+      case 6:   // knees up
+        l = Math.max(0, s1); r = Math.max(0, -s1); ps[6] = -l; ps[7] = 1.5*l; ps[8] = r; ps[9] = -1.5*r;
+        ps[4] = .4 + l; ps[5] = .9*l; ps[2] = -.4 - r; ps[3] = -.9*r; ps[11] = .9*Math.abs(s1); ps[0] = .06*s1; break;
+      case 7:   // clap over the head
+        plie(ps, .5*hb); ps[2] = -2.8; ps[3] = -.3 - .9*hb; ps[4] = 2.8; ps[5] = .3 + .9*hb; ps[10] = .8*s1; ps[1] = .08*s1; break;
+      case 8:   // a lighter held up, slowly
+        c = Math.sin(Math.PI*u/2); plie(ps, .15*hb); ps[4] = 2.95 + .28*c; ps[5] = .15*c; ps[2] = -.2; ps[0] = .07*c; ps[1] = .1*c; ps[10] = -.9*c; break;
+      case 9:   // spin
+        c = Math.min(1, (u/2 - Math.floor(u/2))*1.35); ps[12] = ez(c); ps[2] = -1.5; ps[3] = -.3; ps[4] = 1.5; ps[5] = .3; ps[11] = 1.5*Math.sin(Math.PI*c); plie(ps, .3*hb); break;
+      case 10:  // crouch, shaking, ready to go
+        plie(ps, 1.9); ps[2] = -.5; ps[3] = 1.3; ps[4] = .5; ps[5] = -1.3; ps[13] = .85; ps[10] = .25*Math.sin(u*37); break;
+      case 11:  // the last pose
+        ps[6] = -.3; ps[8] = .3;
+        if (k % 2) { ps[4] = 2.5; ps[2] = -.75; ps[3] = 1.7; ps[0] = -.05; ps[1] = -.12; } else { ps[2] = -2.6; ps[4] = 2.6; }
+        break;
+      case 12:  // the bow
+        plie(ps, .5); ps[13] = .5; ps[2] = -.9; ps[3] = .5; ps[4] = .9; ps[5] = -.5; break;
+      case 13:  // the wave, passed down the line
+        c = ((u - k*.5) % 4 + 4) % 4; a = c < 1.5 ? Math.sin(Math.PI*c/1.5) : 0;
+        ps[2] = -.3 - 2.5*a; ps[4] = .3 + 2.5*a; ps[11] = 3*a; plie(ps, .45*hb*(1 - a)); break;
+      case 14:  // line dance: four beats one way, a clap, four beats back
+        l = Math.max(0, s1); r = Math.max(0, -s1); ps[10] = 7*Math.sin(Math.PI*u/4); ps[6] = -.6*l; ps[7] = l; ps[8] = .6*r; ps[9] = -r; ps[11] = .5*Math.abs(s1);
+        if ((u % 4 + 4) % 4 >= 3) { ps[2] = -2.8; ps[3] = -.3 - .9*hb; ps[4] = 2.8; ps[5] = .3 + .9*hb; } else { ps[2] = -.5 - .3*s1; ps[3] = .8; ps[4] = .5 - .3*s1; ps[5] = -.8; }
+        break;
+      case 15:  // dab
+        ps[4] = 2.2; ps[2] = -1.9; ps[3] = -2.5; ps[1] = .35; ps[0] = .1; ps[6] = -.25; ps[8] = .25; break;
+    }
+  }
+  // every other dancer does the move the other way round
+  function mirror(ps, m) {
+    var i, t;
+    for (i = 2; i < 4; i++) { t = ps[i]; ps[i] = -ps[i + 2]; ps[i + 2] = -t; t = ps[i + 4]; ps[i + 4] = -ps[i + 6]; ps[i + 6] = -t; }
+    ps[0] = -ps[0]; ps[1] = -ps[1]; if (m !== 14) ps[10] = -ps[10];
+  }
+  // work down from the hips: where each part's hinge is and which way the part points. Returns how far to lift the puppet so its lower foot is on the floor.
+  var TF = new Float32Array(40), ANG = new Float32Array(10), PS = new Float32Array(14);
+  function rig(ps) {
+    for (var i = 0; i < 10; i++) {
+      var J = JOINT[i], jx = J[1], jy = J[2], pa = 0, px = 0, py = 0, pc = 1, sn = 0;
+      if (J[0] >= 0) { var o = J[0]*4; pa = ANG[J[0]]; px = TF[o]; py = TF[o + 1]; pc = TF[o + 2]; sn = TF[o + 3]; if (!J[0]) jy *= ps[13]; }
+      ANG[i] = pa + ps[i];
+      TF[i*4] = px + pc*jx - sn*jy; TF[i*4 + 1] = py + sn*jx + pc*jy; TF[i*4 + 2] = Math.cos(ANG[i]); TF[i*4 + 3] = Math.sin(ANG[i]);
+    }
+    return -Math.min(TF[29] - 7*TF[30], TF[37] - 7*TF[38]);
+  }
+  // one dancer, standing at x0 on the floor at depth z, each cell cs wide. While they arrive or leave, the cells travel between the floor and the body.
+  function drawDancer(d, x0, z, cs, a, lighter, mir) {
+    var ps = d.cur, lift = rig(ps), tw = Math.cos(6.2832*ps[12]), C = d.cells, gy = -2.5 + .3*(floorAt(x0, z) + 2.6), size = cs*125, i, o, x, y, X, Y, e;
+    for (i = 0; i < C.length; i += 7) {
+      o = C[i]*4; x = C[i + 1]; y = C[i + 2]; if (!o) y *= ps[13];
+      e = ez(d.inn*1.7 - C[i + 5]*.7);
+      if (e <= 0) continue;
+      X = (TF[o] + TF[o + 2]*x - TF[o + 3]*y)*tw + ps[10]; Y = TF[o + 1] + TF[o + 3]*x + TF[o + 2]*y + lift + ps[11];
+      X += (C[i + 6] - .5)*16*(1 - e); Y = Y*e + C[i + 5]*1.5*(1 - e);
+      put(x0 + X*cs, gy + Y*cs, z, size, C[i + 3], a*e*C[i + 4]*.55);
+    }
+    if (lighter > .01 && d.inn > .9) {
+      o = mir ? 12 : 20; e = .7 + .3*Math.sin(T*23 + x0*7);
+      X = x0 + ((TF[o] + TF[o + 3]*6.9)*tw + ps[10])*cs; Y = gy + (TF[o + 1] - TF[o + 2]*6.9 + lift + ps[11])*cs;
+      put(X, Y + cs, z, size*1.2, 2, a*lighter*e); put(X, Y + 2*cs, z, size, 1.3, a*lighter*e*.8); put(X, Y + 1.5*cs, z, size*6, 1.2, a*lighter*.09);
+    }
+  }
+  // the crew: five out front, seven more behind them for the second drop
+  var crew = [[2, 2], [0, .35], [1, 1], [3, 1.5], [2, .35], [0, 1], [2, 1.4], [3, .5], [0, 2], [1, 1], [2, .5], [0, 1.4]].map(function (c) { return puppet(c[0], c[1]); });
+  // the set list: which move the front line is doing at this point in the song
+  function frontMove(k, n) {
+    var h = pb >= 16;
+    switch (P) {
+      case 1: return pb >= 28 ? 10 : 0;
+      case 2: return pb >= 30 ? 15 : h ? 2 : 1;
+      case 3: return h ? 6 : 4;
+      case 4: return h ? 3 : 13;
+      case 5: return 8;
+      case 6: return pb >= 26 ? 10 : h ? 7 : 5;
+      case 7: return h ? 1 : 3;
+      case 8: return h ? 4 : 14;
+      case 9: return (pb/4 | 0) % n === k ? 9 : 7;     // one bar each in the light while the rest clap
+      case 10: return pb >= 30 ? 10 : pb >= 24 ? 9 : h ? 3 : pb >= 8 ? 13 : 2;
+      case 11: return pb < 4 ? 11 : 12;
+    }
+    return 0;
+  }
+  function crowdMove() { return P === 6 ? 10 : P === 8 ? 2 : P === 9 ? 7 : P === 10 ? (pb >= 30 ? 10 : pb >= 16 ? 3 : 1) : P === 11 ? (pb < 4 ? 11 : 12) : 3; }
+  function dance(dt, asp, a) {
+    var nF = asp > 1.25 ? 5 : asp > .7 ? 4 : 3, nB = asp > 1.25 ? 7 : asp > .7 ? 5 : 4, ease = 1 - Math.exp(-dt*16), i, j, d, front, n, k, m, z, sp, cs, want, mir, solo;
+    for (i = 0; i < crew.length; i++) {
+      d = crew[i]; front = i < 5; k = front ? i : i - 5; n = front ? nF : nB; mir = k % 2 === 1;
+      z = front ? -2.6 : -6.3 - (k % 2)*.6;
+      sp = Math.min(front ? 1.75 : 2.3, halfW(z, asp)*(front ? 1.75 : 1.95)/n); cs = Math.min(.055, sp/19);
+      want = k < n && showAmt > .3 && (front ? P >= 2 && P <= 10 || P === 1 && pb >= 2 + k*3.2 || P === 11 && pb < 8 : P >= 7 && P <= 10 || P === 6 && pb >= 29 || P === 11 && pb < 7);
+      j = d.inn;
+      d.inn += Math.max(-dt/1.4, Math.min(dt/(front ? 1.6 : .9), (want ? 1 : 0) - d.inn));
+      if (d.inn <= 0) continue;
+      m = front ? frontMove(k, n) : crowdMove();
+      pose(m, bf + (front ? 0 : RND[i]*.12), k, PS);
+      if (mir) mirror(PS, m);
+      if (j > 0) for (j = 0; j < 14; j++) d.cur[j] += (PS[j] - d.cur[j])*ease; else d.cur.set(PS);   // limbs ease into each new move
+      d.cur[12] = PS[12];
+      solo = front && P === 9 ? (m === 9 ? 1.35 : .7) : front ? 1 : .6;
+      drawDancer(d, (k - (n - 1)/2)*sp, z, cs, a*solo, m === 8 ? 1 : 0, mir);
+    }
+  }
+
+  // night sky: pixel stars, the big ones drawn as plus signs, and comets
+  var STARS = [], comets = [];
+  for (ri = 0; ri < (small ? 60 : 130); ri++) STARS.push(snap((Math.random() - .5)*42, .13), snap(-2 + Math.random()*12, .13), Math.random(), Math.random());
+  function drawStars(a) {
+    for (var i = 0; i < STARS.length; i += 4) {
+      var x = STARS[i], y = STARS[i + 1], r = STARS[i + 2], tw = .5 + .5*Math.sin(T*(.6 + 2*r) + STARS[i + 3]*40), al = a*(.22 + .75*tw*tw)*(1 + 1.5*high);
+      put(x, y, -18, 11, 1 + STARS[i + 3], al);
+      if (r > .8) { al *= .5; put(x - .15, y, -18, 8, 1.5, al); put(x + .15, y, -18, 8, 1.5, al); put(x, y - .15, -18, 8, 1.5, al); put(x, y + .15, -18, 8, 1.5, al); }
+    }
+  }
+  // the aurora: curtains of pixels hanging in the sky, breathing with the low end of the song
+  function drawAurora(a, asp) {
+    var hw = halfW(-16, asp), g = .26, n = Math.ceil(hw/g), i, j, x, y, h, m;
+    for (i = -n; i <= n; i += small ? 2 : 1) {
+      x = i*g;
+      m = .5 + .5*Math.sin(x*.55 + T*.33) + .35*Math.sin(x*1.7 - T*.21);
+      if (m < .25) continue;
+      y = 3.2 + .9*Math.sin(x*.4 + T*.17) + .4*Math.sin(x*1.1 - T*.29); h = Math.round((3 + 7*m)*(.6 + .8*low));
+      for (j = 0; j < h; j++) put(x, snap(y, g) + j*g, -16, small ? 24 : 14, .1 + 1.1*j/h, a*m*.75*(1 - j/h)*(.6 + .4*Math.sin(T*1.3 + i*1.9 + j*.5)));
+    }
+  }
+  function comet(asp) {
+    var dir = Math.random() < .5 ? 1 : -1, hw = halfW(-17, asp);
+    if (comets.length < 3) comets.push([song, -dir*hw*(.2 + .7*Math.random()), 3 + Math.random()*5, dir]);
+  }
+  function drawComets(a) {
+    for (var i = comets.length - 1; i >= 0; i--) {
+      var c = comets[i], age = song - c[0];
+      if (age < 0 || age > 1.6) { comets.splice(i, 1); continue; }
+      for (var j = 0; j < 16; j++) {
+        var t = age - j*.018, f = 1 - j/16;
+        put(snap(c[1] + c[3]*t*9, .16), snap(c[2] - t*3.2, .16), -17, 9 - j*.25, 2 - j/16, a*f*f*Math.sin(Math.PI*age/1.6));
+      }
+    }
+  }
+  // the equaliser on the horizon: the song's twelve bands, bass at the edges and treble in the middle, each bar with a cap that falls slowly
+  var EQN = 48, eqH = new Float32Array(EQN), eqCap = new Float32Array(EQN);
+  function drawEq(a, asp, dt) {
+    var z = -12, hw = halfW(z, asp) + .5, cell = .15, cols = small ? 1 : 2, size = small ? 22 : 15, j, c, k, d, v, x, n;
+    for (j = 0; j < EQN; j++) {
+      d = Math.abs(j - (EQN - 1)/2)/((EQN - 1)/2);
+      v = eqAt(Math.min(11, (1 - d)*12 | 0))*(6 + 8*d)*a;
+      eqH[j] += (v - eqH[j])*(1 - Math.exp(-dt*(v > eqH[j] ? 30 : 9)));
+      eqCap[j] = Math.max(eqCap[j] - dt*5, eqH[j]);
+      x = (j - (EQN - 1)/2)*.5;
+      if (a < .01 || Math.abs(x) > hw) continue;
+      n = Math.round(eqH[j]);
+      for (c = 0; c < n; c++) for (k = 0; k < cols; k++) put(x + (k - (cols - 1)/2)*cell, -2.6 + (c + .5)*cell, z, size, .15 + .08*c, a*.4);
+      for (k = 0; k < cols; k++) put(x + (k - (cols - 1)/2)*cell, -2.6 + (Math.round(eqCap[j]) + .5)*cell, z, size, 2, a*.5);
+    }
+  }
+  // the sun: rows of pixels that stay where they are while the disc climbs through them, the lower half cut into bands
+  function drawSun(up, a) {
+    var R = 2.8, g = small ? .28 : .2, z = -12.6, cy = -2.6 - R + up*R*1.55, size = g*86, y, x, dy, hw, sh, al = a*.2*(1 + .4*kick*sc.beams);
+    for (y = -2.6 + g/2; y < cy + R; y += g) {
+      dy = (y - cy)/R;
+      if (dy < -1 || dy < .3 && ((dy*4.5 + T*.12) % 1 + 1) % 1 < .12 + .3*(.3 - dy)) continue;
+      hw = Math.sqrt(1 - dy*dy)*R; sh = .05 + .55*(dy*.5 + .5);
+      for (x = g/2; x < hw; x += g) { put(x, y, z, size, sh, al); put(-x, y, z, size, sh, al); }
+    }
+  }
+  // stage lights: dots running down each beam to a pool on the floor. The beams swing, and jump to a new place on every bar
+  function drawBeams(a) {
+    for (var b = 0; b < (small ? 2 : 4); b++) {
+      var side = b % 2 ? 1 : -1, ax = side*(b < 2 ? 5.5 : 2.4), tx = side*2 + 4.5*Math.sin(T*(.5 + .13*b) + b*2.1 + Math.floor(bf/4)*1.7), j, u;
+      for (j = 0; j < 44; j++) {
+        u = (j/44 + T*.25) % 1;
+        put(ax + (tx - ax)*u + (RND[j + b*44] - .5)*(.07 + .55*u), 5.2 - 7.8*u, -8 + 4.5*u + (RND[j + 180] - .5)*.4*u, 9, b % 2 ? 2 : 1.2, a*.4*(1 - .5*u)*(.5 + kick));
+      }
+      for (j = 0; j < 12; j++) put(tx + Math.cos(j*.524)*.6, floorAt(tx, -3.5) + .02, -3.5 + Math.sin(j*.524)*.45, 10, 1.6, a*.45*(.5 + kick));
+    }
+  }
+  // the mirror ball: square facets turning on a sphere, lowered on a string, and the spots of light it throws around the room
+  function drawBall(down, a, scale) {
+    var r = .2*Math.max(.75, scale), cy = 1.43*scale + r + (1 - ez(down))*2.4, turn = T*.9, la, j, n, ph, th, cr, nx, ny, nz, gl2, t, x, y, z, al;
+    for (j = 1; j < 9; j++) put(0, cy + r + j*.1, 0, 3, 1, a*.22);
+    for (la = -3; la <= 3; la++) {
+      ph = la*.42; cr = Math.cos(ph); ny = Math.sin(ph); n = Math.max(1, Math.round(14*cr));
+      for (j = 0; j < n; j++) {
+        th = turn + j/n*6.2832 + la*.3; nz = cr*Math.cos(th);
+        if (nz < 0) continue;
+        nx = cr*Math.sin(th); gl2 = Math.pow(Math.max(0, nx*.5 + ny*.55 + nz*.67), 10);
+        put(nx*r, cy + ny*r, 0, 26*r, 1 + gl2, a*(.3 + 1.6*gl2));
+      }
+    }
+    for (j = 0; j < (small ? 12 : 24); j++) {
+      ph = (RND[j] - .5)*2.4 - .4; th = turn*.6 + RND[j + 40]*6.2832; cr = Math.cos(ph); ny = Math.sin(ph); nx = cr*Math.sin(th); nz = cr*Math.cos(th);
+      t = ny < -.05 ? Math.min(12, (-2.6 - cy)/ny) : 12; x = nx*t; y = cy + ny*t; z = nz*t;
+      if (z > .5) continue;
+      al = a*ez(down)*.22*(.5 + .7*kick);
+      put(x, y, z, 9, 2, al); put(x - .1, y, z, 6, 1.6, al*.6); put(x + .1, y, z, 6, 1.6, al*.6); put(x, y, z - .1, 6, 1.6, al*.6); put(x, y, z + .1, 6, 1.6, al*.6);
+    }
+  }
+  // fireworks: a shell climbs for one beat and bursts on the next, as a ball, two rings, a heart or a star. Each spark is kept as x, y, z, its speed, age, life and shade.
+  var FN = small ? 500 : 1100, fw = new Float32Array(FN*8), fwi = 0, shells = [], shellN = 0, staged = false;
+  function pop(x, y, z, shape, size) {
+    var n = small ? 50 : 110, R = Math.random, shade = shape === 2 ? .1 : shape === 3 ? 1 : [1, 1.7, .25][shellN++ % 3], i, t, r, dx, dy, o;
+    for (i = 0; i < n; i++) {
+      t = i/n*6.2832;
+      if (shape === 0) { r = Math.sqrt(R()); t = R()*6.2832; dx = r*Math.cos(t); dy = r*Math.sin(t); }
+      else if (shape === 1) { r = i % 3 ? 1 : .55; dx = r*Math.cos(t); dy = r*Math.sin(t); }
+      else if (shape === 2) { dx = Math.pow(Math.sin(t), 3); dy = (13*Math.cos(t) - 5*Math.cos(2*t) - 2*Math.cos(3*t) - Math.cos(4*t))/16; }
+      else { var v = i/n*10, c0 = Math.floor(v), f = v - c0, r0 = c0 % 2 ? .42 : 1, r1 = c0 % 2 ? 1 : .42, t0 = c0*.6283 + 1.5708, t1 = t0 + .6283;
+        dx = r0*Math.cos(t0)*(1 - f) + r1*Math.cos(t1)*f; dy = r0*Math.sin(t0)*(1 - f) + r1*Math.sin(t1)*f; }
+      o = (fwi++ % FN)*8;
+      fw[o] = x; fw[o + 1] = y; fw[o + 2] = z; fw[o + 3] = dx*size*3.2; fw[o + 4] = dy*size*3.2; fw[o + 5] = 0; fw[o + 6] = 1.3 + R()*.9; fw[o + 7] = shade + (shape ? 0 : R()*.5);
+    }
+  }
+  // how many shells burst on beat b of phrase p
+  function shellsFor(p, b) {
+    switch (p) {
+      case 2: return b === 0 ? 3 : b === 16 ? 2 : 0;
+      case 3: return b % 8 === 0 ? 1 : 0;
+      case 4: return b % 8 === 0 ? 2 : 0;
+      case 7: return b === 0 ? 5 : b % 4 === 0 ? 1 : 0;
+      case 8: return b % 8 === 0 ? 2 : 0;
+      case 9: return b % 4 === 0 ? 1 : 0;
+      case 10: return b >= 24 || b % 4 === 0 ? 2 : 0;
+      case 11: return b === 0 ? 7 : 0;
+    }
+    return 0;
+  }
+  // once as each beat arrives: send up the shells that should burst on the next one
+  function onBeat(asp) {
+    var nb = bi + 1, p = Math.floor(nb/32), b = nb - p*32, n = shellsFor(p, b), hw = halfW(-7, asp)*.82, i;
+    for (i = 0; i < n; i++) shells.push({ t: BEAT0 + bi*BEAT, x: ((i + .15 + .7*Math.random())/n - .5)*2*hw, y: 1.7 + 2.4*Math.random(), size: 1.25 + .7*Math.random(),
+      shape: p === 4 && b < 8 ? 2 : p === 8 ? 3 : p === 9 ? [2, 3, 1, 0][b >> 2 & 3] : p === 11 ? i % 4 : shellN % 3 === 2 ? 1 : 0 });
+    if ((P === 0 || P === 5 || P === 6 && pb < 16 || P === 11) && (bi % 4 + 4) % 4 === 2) comet(asp);
+  }
+  function drawFireworks(dt, a) {
+    var i, j, s, u, y, o, l, drag = Math.exp(-dt*3.2), g = .09;
+    for (i = shells.length - 1; i >= 0; i--) {
+      s = shells[i]; u = (song - s.t)/BEAT;
+      if (u < 0 || u >= 1) { if (u >= 1 && u < 3) pop(s.x, s.y, -7, s.shape, s.size); shells.splice(i, 1); continue; }
+      y = -2.6 + (s.y + 2.6)*(1 - (1 - u)*(1 - u));
+      for (j = 0; j < 5; j++) put(snap(s.x, g), snap(y - j*.16, g), -7, 9, 2 - j*.25, a*(1 - j/5));
+    }
+    for (i = 0; i < FN; i++) {
+      o = i*8;
+      if (fw[o + 5] >= fw[o + 6]) continue;
+      fw[o + 5] += dt; fw[o + 3] *= drag; fw[o + 4] = fw[o + 4]*drag - dt*.45; fw[o] += fw[o + 3]*dt; fw[o + 1] += fw[o + 4]*dt;
+      l = Math.max(0, 1 - fw[o + 5]/fw[o + 6]);
+      put(snap(fw[o], g), snap(fw[o + 1], g), fw[o + 2], 10, fw[o + 7], a*l*Math.sqrt(l)*(.8 + .3*Math.sin(T*17 + i)));
+    }
+  }
+  // one frame of the show: build the list of sparks, then draw them in one go
+  function drawShow(dt, asp, scale, mvp) {
+    var a = showAmt*(P === 6 && pb >= 31 ? .08 : 1);   // the song drops out for one beat before the second drop, and so do the lights
+    if (!a) {   // the show is over or was never on: clear the stage once, then do nothing
+      if (staged) { staged = false; shells.length = 0; comets.length = 0; lastBeat = -1; crew.forEach(function (d) { d.inn = 0; }); for (var i = 0; i < FN; i++) fw[i*8 + 5] = fw[i*8 + 6]; }
+      return;
+    }
+    staged = true; an = 0;
+    if (bi !== lastBeat) { if (bi === lastBeat + 1) onBeat(asp); lastBeat = bi; }
+    if (burst !== heard) { heard = burst; if (a > .5) comet(asp); }   // every whisper in the song sends a comet over
+    drawStars(a*sc.stars); drawComets(a);
+    if (sc.sky > .01) drawAurora(a*sc.sky, asp);
+    if (sc.sun > .01) drawSun(sc.sun, a);
+    drawEq(a*sc.eq, asp, dt);
+    if (sc.beams > .01) drawBeams(a*sc.beams);
+    if (sc.ball > .01) drawBall(sc.ball, a, scale);
+    drawFireworks(dt, a);
+    dance(dt, asp, a);
+    if (!an) return;
+    gl.useProgram(aprog);
+    gl.bindBuffer(gl.ARRAY_BUFFER, actBuf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, act.subarray(0, an*6));
+    gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 24, 0); gl.vertexAttribPointer(1, 2, gl.FLOAT, false, 24, 16);
+    gl.uniformMatrix4fv(AU.uMVP, false, mvp); gl.uniform1f(AU.uSize, canvas.height*.0125);
+    gl.drawArrays(gl.POINTS, 0, an);
+  }
+
   // knock off every spark the pointer or finger passed over since the last frame
   function sweep(mvp, scale, nowS) {
     var dx = ptX - prevX, dy = ptY - prevY, len2 = dx*dx + dy*dy, R2 = small ? 900 : 676;
+    var st = showAmt*sc.stage, shrink = (1 - .14*st)*scale, lift = .3*st*scale;   // over the stage the logo sits smaller and higher
     for (var k = 0; k < count; k++) {
       if (nowS - hit[k] < 15) continue;
-      var o = k*STRIDE, X = data[o]*scale, Y = data[o + 1]*scale, Z = data[o + 2]*scale;
+      var o = k*STRIDE, X = data[o]*shrink, Y = data[o + 1]*shrink + lift, Z = data[o + 2]*shrink;
       var cw = mvp[3]*X + mvp[7]*Y + mvp[11]*Z + mvp[15];
       var sx = ((mvp[0]*X + mvp[4]*Y + mvp[8]*Z + mvp[12])/cw*.5 + .5)*Wd - prevX;
       var sy = (.5 - (mvp[1]*X + mvp[5]*Y + mvp[9]*Z + mvp[13])/cw*.5)*Ht - prevY;
@@ -653,6 +1081,7 @@ a:hover{text-decoration-thickness:3px}
     fadeSound(dt); listen(dt);
     var target = window.scrollY/maxScroll()*LAST, k = calm ? 1 : 1 - Math.exp(-dt*3.2);
     S += (target - S)*k;
+    clock(dt); scene(dt);
     var km = 1 - Math.exp(-dt*7);
     mx += (tmx - mx)*km; my += (tmy - my)*km; mOn += (tOn - mOn)*km;
     pulse *= Math.exp(-dt*2.6);
@@ -668,7 +1097,8 @@ a:hover{text-decoration-thickness:3px}
     var ry = mx*.3 + Math.sin(T*.2)*.1 + Math.sin(T*.5)*.12*w2, rx = -my*.16;
     // the camera move between sections: push in, widen the lens, roll a little, then settle
     var fr = S - Math.floor(S), cut = calm ? 0 : Math.sin(Math.PI*fr), roll = calm ? 0 : .1*Math.sin(2*Math.PI*fr);
-    var mvp = mul(mul(mul(persp(.87 + .28*cut, asp, .1, 50), trans(0, wide ? 0 : .35, -4.3 + 1.2*cut)), rotZ(roll)), mul(rotX(rx), rotY(ry)));
+    var lens = mul(mul(persp(.87 + .28*cut, asp, .1, 50), trans(0, wide ? 0 : .35, -4.3 + 1.2*cut)), rotZ(roll));
+    var mvp = mul(lens, mul(rotX(rx), rotY(ry)));
     if (Math.abs(cut - cutShown) > .004) {
       cutShown = cut;
       barT.style.transform = barB.style.transform = 'scaleY(' + cut.toFixed(3) + ')';
@@ -680,8 +1110,11 @@ a:hover{text-decoration-thickness:3px}
     gl.useProgram(bprog);
     gl.bindBuffer(gl.ARRAY_BUFFER, bgBuf); gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 0, 0);
     gl.uniformMatrix4fv(BU.uMVP, false, mvp); gl.uniform1f(BU.uT, T); gl.uniform1f(BU.uSize, canvas.height*.0125);
-    gl.uniform1f(BU.uLow, low); gl.uniform1f(BU.uHigh, high); gl.uniform1f(BU.uTravel, S*9);
+    gl.uniform1f(BU.uLow, low); gl.uniform1f(BU.uHigh, high); gl.uniform1f(BU.uTravel, S*9 - travel);
+    gl.uniform4f(BU.uFx, showAmt*sc.tiles*kick, (bi % 2 + 2) % 2, showAmt, P >= 1 && P <= 10 && P !== 5 ? (bf/4 % 1)*4*BEAT*5 : 99);
     gl.drawArrays(gl.POINTS, 0, bgCount);
+    // the stage turns less than the logo does, so the dancers and the sun stay in the picture wherever the pointer is
+    drawShow(dt, asp, scale, showAmt ? mul(lens, mul(rotX(rx), rotY(ry*.35))) : mvp);
 
     if (ready) {
       if (ptMoved && S < .3) sweep(mvp, scale, nowS);
@@ -701,6 +1134,7 @@ a:hover{text-decoration-thickness:3px}
       gl.uniform1f(U.uGlow, glowIdx); gl.uniform1f(U.uGlowAmt, glow);
       gl.uniform3fv(U.uCen, cenArr); gl.uniform3fv(U.uOff, offArr); gl.uniform1fv(U.uRot, rotArr);
       gl.uniform1f(U.uLow, low); gl.uniform1f(U.uHigh, high); gl.uniform1f(U.uBurst, burst);
+      logoFx();
       gl.drawArrays(gl.POINTS, 0, count);
     }
 

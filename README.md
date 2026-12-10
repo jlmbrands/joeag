@@ -7,11 +7,28 @@ public/index.html    the page, built from src/ (do not edit by hand)
 public/ambience.mp3  the looping ambience
 src/index.src.html   the page's source; python3 src/build.py rebuilds public/index.html
 src/*.b64, *.json    the pixel data for the logo, the face, the wordmarks and the music
+src/measure.py       measures the song for the show; writes src/eq.b64 (only needed if the song changes)
 mind.md              what the agent knows and how it behaves. Edit this to change its answers.
 ask.js               the agent's route and every limit on it
 public/board/        the departures board, still served at joe.ag/board/ (not linked)
 public/town/         the voxel town, still served at joe.ag/town/ (not linked)
 ```
+
+## The show
+
+Turn the sound on and the surface becomes a stage for the three minutes of the song. Pixel dancers rise out of the floor under the logo, and each eight-bar phrase is its own scene: a night sky with an aurora, the first drop with stage lights, a dance floor, fireworks and a mirror ball, a breakdown with lighters and a sunrise, then a second drop where a crowd joins in, and a bow before the song loops. The logo takes part: it lifts over the stage, snaps into big pixels on the beat, hops letter by letter and bursts on the drops.
+
+It only runs on the surface with the sound on. It is off for visitors who ask for reduced motion, and it never plays sound by itself.
+
+All of it is in `src/index.src.html`, under the comment that starts "The show":
+
+- The song is 124 beats a minute and the first beat is at 0.02 s (`BEAT`, `BEAT0`). A phrase is 32 beats. If the song changes, set those two numbers and run `python3 src/measure.py` (needs ffmpeg and numpy) to remeasure the equaliser.
+- `scene()` says what is switched on in each phrase. `frontMove()` and `crowdMove()` are the set list: which move the dancers do when.
+- A move is one `case` in `pose()`. A dancer is built in `puppet()`: ten hinged parts made of square cells.
+- `shellsFor()` says when fireworks go up. `logoFx()` is what the logo itself does.
+- Everything is drawn in the page's three colours (red, gold, white) on a pixel grid, through `put()`.
+
+Add `?fps` to the address to see the frame rate.
 
 ## The agent
 
