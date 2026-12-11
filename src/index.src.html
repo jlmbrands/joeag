@@ -171,6 +171,7 @@ a:hover{text-decoration-thickness:3px}
   snd.addEventListener('click', function () {
     if (mode) { if (mode === 1 || vol === 0) amb.pause(); mode = 0; volT = 0; hush(); label('Party mode', false); return; }
     vol = volT = 0; amb.muted = true;
+    if (coarse) tmx = tmy = 0;   // on a touch screen the view would stay turned towards the button; face front instead
     var pr = amb.play();
     if (pr && pr.catch) pr.catch(function () { mode = 0; volT = 0; hush(); label('Sound unavailable', false); });
     label('Party on', true);
@@ -679,7 +680,7 @@ a:hover{text-decoration-thickness:3px}
   var BEAT = 60/124, BEAT0 = .02, EQ = atob('__EQ__'), EQF = 15, EQB = 12;
   var song = 0, showAmt = 0, bf = 0, bi = 0, bp = 0, kick = 0, P = -1, pb = 0, lastBeat = -1, travel = 0, heard = burst;
   var sc = { stage: 0, eq: 0, stars: 0, sky: 0, beams: 0, tiles: 0, ball: 0, sun: 0, red: 0, sweep: 0 }, scT = {};
-  var hopArr = new Float32Array(3), RND = new Float32Array(256);
+  var hopArr = new Float32Array(3), RND = new Float32Array(256), stageZ = -2.6;
   for (var ri = 0; ri < 256; ri++) RND[ri] = Math.random();
   function ez(x) { x = x < 0 ? 0 : x > 1 ? 1 : x; return x*x*(3 - 2*x); }
   function snap(v, g) { return Math.round(v/g)*g; }
@@ -881,8 +882,8 @@ a:hover{text-decoration-thickness:3px}
     var nF = asp > 1.25 ? 5 : asp > .7 ? 4 : 3, nB = asp > 1.25 ? 7 : asp > .7 ? 5 : 4, ease = 1 - Math.exp(-dt*16), i, j, d, front, n, k, m, z, sp, cs, want, mir, solo;
     for (i = 0; i < crew.length; i++) {
       d = crew[i]; front = i < 5; k = front ? i : i - 5; n = front ? nF : nB; mir = k % 2 === 1;
-      z = front ? -2.6 : -6.3 - (k % 2)*.6;
-      sp = Math.min(front ? 1.75 : 2.3, halfW(z, asp)*(front ? 1.75 : 1.95)/n); cs = Math.min(.055, sp/19);
+      z = front ? stageZ : stageZ - 3.7 - (k % 2)*.6;
+      sp = Math.min(front ? 1.75 : 2.3, halfW(z, asp)*(front ? 1.75 : 1.95)/n); cs = Math.min(stageZ < -3.5 ? .063 : .055, sp/19);   // drawn a little bigger when the stage is set back
       want = k < n && showAmt > .3 && (front ? P >= 2 && P <= 10 || P === 1 && pb >= 2 + k*3.2 || P === 11 && pb < 8 : P >= 7 && P <= 10 || P === 6 && pb >= 29 || P === 11 && pb < 7);
       j = d.inn;
       d.inn += Math.max(-dt/1.4, Math.min(dt/(front ? 1.6 : .9), (want ? 1 : 0) - d.inn));
@@ -961,12 +962,12 @@ a:hover{text-decoration-thickness:3px}
   // stage lights: dots running down each beam to a pool on the floor. The beams swing, and jump to a new place on every bar
   function drawBeams(a) {
     for (var b = 0; b < (small ? 2 : 4); b++) {
-      var side = b % 2 ? 1 : -1, ax = side*(b < 2 ? 5.5 : 2.4), tx = side*2 + 4.5*Math.sin(T*(.5 + .13*b) + b*2.1 + Math.floor(bf/4)*1.7), j, u;
+      var side = b % 2 ? 1 : -1, ax = side*(b < 2 ? 5.5 : 2.4), tx = side*2 + 4.5*Math.sin(T*(.5 + .13*b) + b*2.1 + Math.floor(bf/4)*1.7), tz = stageZ - .9, j, u;
       for (j = 0; j < 44; j++) {
         u = (j/44 + T*.25) % 1;
-        put(ax + (tx - ax)*u + (RND[j + b*44] - .5)*(.07 + .55*u), 5.2 - 7.8*u, -8 + 4.5*u + (RND[j + 180] - .5)*.4*u, 9, b % 2 ? 2 : 1.2, a*.4*(1 - .5*u)*(.5 + kick));
+        put(ax + (tx - ax)*u + (RND[j + b*44] - .5)*(.07 + .55*u), 5.2 - 7.8*u, -8 + (tz + 8)*u + (RND[j + 180] - .5)*.4*u, 9, b % 2 ? 2 : 1.2, a*.4*(1 - .5*u)*(.5 + kick));
       }
-      for (j = 0; j < 12; j++) put(tx + Math.cos(j*.524)*.6, floorAt(tx, -3.5) + .02, -3.5 + Math.sin(j*.524)*.45, 10, 1.6, a*.45*(.5 + kick));
+      for (j = 0; j < 12; j++) put(tx + Math.cos(j*.524)*.6, floorAt(tx, tz) + .02, tz + Math.sin(j*.524)*.45, 10, 1.6, a*.45*(.5 + kick));
     }
   }
   // the mirror ball: square facets turning on a sphere, lowered on a string, and the spots of light it throws around the room
@@ -1225,6 +1226,9 @@ a:hover{text-decoration-thickness:3px}
 
     drift(T);
     var asp = Wd/Ht, wide = asp > 1.3;
+    // on a phone the browser's own bars cover the bottom of the canvas, so the stage is set back until the dancers' feet clear them
+    var seen = Math.max(.66, Math.min(.95, window.innerHeight/Ht) - .06);
+    stageZ += (Math.min(-2.6, 4.3 - (2.5 - (wide ? 0 : .35))/((2*seen - 1)*.4646)) - stageZ)*(1 - Math.exp(-dt*4));
     var w2 = Math.max(0, 1 - Math.abs(S - 2));
     var ry = mx*.3 + Math.sin(T*.2)*.1 + Math.sin(T*.5)*.12*w2 + shake*Math.sin(nowS*61), rx = -my*.16 + shake*Math.sin(nowS*47);
     // the camera move between sections: push in, widen the lens, roll a little, then settle
@@ -1250,8 +1254,8 @@ a:hover{text-decoration-thickness:3px}
     gl.uniform3f(BU.uFx, showAmt*sc.tiles*kick, (bi % 2 + 2) % 2, showAmt); gl.uniform1f(BU.uDim, dim);
     if (since < 2.5) gl.uniform2f(BU.uRing, since*9, 3*sw); else gl.uniform2f(BU.uRing, P >= 1 && P <= 10 && P !== 5 ? (bf/4 % 1)*4*BEAT*5 : 99, showAmt);
     gl.drawArrays(gl.POINTS, 0, bgCount);
-    // the stage turns less than the logo does, so the dancers and the sun stay in the picture wherever the pointer is
-    drawShow(dt, asp, scale, showAmt || it >= 0 ? mul(lens, mul(rotX(rx), rotY(ry*.35))) : mvp, it, since);
+    // the stage turns less than the logo does, so the dancers and the sun stay in the picture wherever the pointer or the last touch is
+    drawShow(dt, asp, scale, showAmt || it >= 0 ? mul(lens, mul(rotX(rx*.35), rotY(ry*.35))) : mvp, it, since);
 
     if (ready) {
       if (ptMoved && S < .3) sweep(mvp, scale, nowS);
