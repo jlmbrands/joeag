@@ -88,7 +88,7 @@ a:hover{text-decoration-thickness:3px}
 #left{margin-top:8px;min-height:18px;font:600 12px/1.5 'Oxanium','Montserrat',sans-serif;letter-spacing:.06em;color:#A99A5A}
 .prompt.shut{opacity:.5}
 .core::before{content:"";position:absolute;inset:-36px -48px -90px;background:radial-gradient(closest-side,rgba(0,0,0,.86) 55%,rgba(0,0,0,0));z-index:-1;pointer-events:none}
-#stat{display:none;position:fixed;right:clamp(12px,3vw,40px);bottom:clamp(12px,2.5vh,24px);font-size:13px;color:#C4C4C4;z-index:3}
+#stat{display:none;position:fixed;right:clamp(12px,3vw,40px);top:clamp(56px,9vh,84px);max-width:min(88vw,560px);text-align:right;font-size:13px;color:#C4C4C4;z-index:3}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 @media (max-width:720px){.panel h2{font-size:40px}.panel p{font-size:14px}#stat{font-size:12px}}
 .nogl #gl,.nogl #track,.nogl .depth,.nogl #stat,.nogl .bar,.nogl #flare{display:none}
@@ -175,7 +175,7 @@ a:hover{text-decoration-thickness:3px}
     var pr = amb.play();
     if (pr && pr.catch) pr.catch(function () { mode = 0; volT = 0; hush(); label('Sound unavailable', false); });
     label('Party on', true);
-    // without the stage (no WebGL, or reduced motion) there is no intro to watch: go straight to the song
+    // without the stage (no WebGL) there is no intro to watch: go straight to the song
     if (cinema) { mode = 1; introAt = performance.now()/1000; score(); go(0); } else startSong();   // the show is on the surface, so go there
   });
   // the track's loudness, measured ahead of time 30 times a second: first half is the low end, second half the highs (the whisper)
@@ -554,7 +554,9 @@ a:hover{text-decoration-thickness:3px}
   var nodes = [].slice.call(document.querySelectorAll('.node'));
   var tabs = [].slice.call(document.querySelectorAll('.depth button'));
   var stat = document.getElementById('stat');
-  if (/[?&]fps\b/.test(location.search)) stat.style.display = 'block';
+  // ?fps shows the frame rate, and what party mode is doing on this device: enough to tell from one screenshot why a show is missing
+  var dbg = /[?&]fps\b/.test(location.search), gpu = '';
+  if (dbg) { stat.style.display = 'block'; var gi = gl.getExtension('WEBGL_debug_renderer_info'); gpu = String(gl.getParameter(gi ? gi.UNMASKED_RENDERER_WEBGL : gl.RENDERER)); }
   var calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   var S = 0, mx = 0, my = 0, tmx = 0, tmy = 0, mOn = 0, tOn = 0, pulse = 0, T = 0, last = 0, cur = -1;
   var acc = 0, frames = 0, statAt = 0;
@@ -698,7 +700,7 @@ a:hover{text-decoration-thickness:3px}
   }
   // the song's clock: the audio's own time, smoothed so it moves every frame
   function clock(dt) {
-    var on = !calm && mode === 2 && !amb.paused && vol > 0;
+    var on = mode === 2 && !amb.paused && vol > 0;
     if (on) { var ct = amb.currentTime; song += dt; if (Math.abs(song - ct) > .12) song = ct; else song += (ct - song)*.06; }
     showAmt += ((on ? Math.min(1, vol/.7)*Math.max(0, 1 - S*1.8) : 0) - showAmt)*(1 - Math.exp(-dt*3));
     if (showAmt < .004) showAmt = 0;
@@ -1203,7 +1205,7 @@ a:hover{text-decoration-thickness:3px}
     requestAnimationFrame(frame);
     var dt = Math.min(.05, (now - last)/1000 || .016); last = now;
     var nowS = now/1000;
-    T += dt*(calm ? .25 : 1);
+    T += dt*(calm && !mode ? .25 : 1);
     // the intro runs on the clock from the press; when it is over, the song starts on the hit
     var it = mode === 1 ? nowS - introAt : -1;
     if (it >= INTRO) { it = -1; startSong(); slamAt = nowS; burst = nowS; }
@@ -1211,10 +1213,10 @@ a:hover{text-decoration-thickness:3px}
     var target = window.scrollY/maxScroll()*LAST, k = calm ? 1 : 1 - Math.exp(-dt*3.2);
     S += (target - S)*k;
     clock(dt); scene(dt);
-    var sw = Math.max(0, 1 - S*1.8), since = nowS - slamAt, shake = since < 1.2 ? .03*Math.exp(-since*4) : 0;
-    warp = it > 5.6 ? ez((it - 5.6)/2)*sw : 0;
+    var sw = Math.max(0, 1 - S*1.8), since = nowS - slamAt, shake = !calm && since < 1.2 ? .03*Math.exp(-since*4) : 0;
+    warp = !calm && it > 5.6 ? ez((it - 5.6)/2)*sw : 0;
     dim += ((it >= 0 ? 1 - sw : 1) - dim)*(1 - Math.exp(-dt*(it >= 0 ? 4 : 30)));
-    bars += ((!calm && (mode === 1 || mode === 2 && P < 1) ? sw : 0) - bars)*(1 - Math.exp(-dt*3));
+    bars += ((mode === 1 || mode === 2 && P < 1 ? sw : 0) - bars)*(1 - Math.exp(-dt*3));
     var km = 1 - Math.exp(-dt*7);
     mx += (tmx - mx)*km; my += (tmy - my)*km; mOn += (tOn - mOn)*km;
     pulse *= Math.exp(-dt*2.6);
@@ -1236,7 +1238,7 @@ a:hover{text-decoration-thickness:3px}
     var lens = mul(mul(persp(.87 + .28*cut + .5*warp*warp, asp, .1, 50), trans(0, wide ? 0 : .35, -4.3 + 1.2*cut)), rotZ(roll));
     var mvp = mul(lens, mul(rotX(rx), rotY(ry)));
     // the black bars and the streak of light: between sections, through the intro and the night scene, and on the hit
-    var barV = Math.max(cut, bars), flV = Math.max(cut*cut*cut, since < 2 ? Math.exp(-since*2.5) : 0);
+    var barV = Math.max(cut, bars), flV = Math.max(cut*cut*cut, !calm && since < 2 ? Math.exp(-since*2.5) : 0);
     if (Math.abs(barV - barShown) > .004 || Math.abs(flV - flShown) > .004) {
       barShown = barV; flShown = flV;
       barT.style.transform = barB.style.transform = 'scaleY(' + barV.toFixed(3) + ')';
@@ -1244,7 +1246,7 @@ a:hover{text-decoration-thickness:3px}
     }
     var scale = Math.min(1, asp/1.05);
 
-    var flash = since < 1 ? Math.exp(-since*7) : 0;   // the hit lights the whole sky for a moment
+    var flash = !calm && since < 1 ? Math.exp(-since*7) : 0;   // the hit lights the whole sky for a moment
     gl.clearColor(.6*flash, .5*flash, .22*flash, 1);
     gl.clear(gl.COLOR_BUFFER_BIT);
     gl.useProgram(bprog);
@@ -1310,10 +1312,13 @@ a:hover{text-decoration-thickness:3px}
       var avg = acc/frames;
       if (avg > .022) { if (count > 9000) count = Math.floor(count*.75); else if (dprCap > 1.25) { dprCap = 1.25; resize(true); } }
       stat.textContent = Math.round(1/avg) + ' fps, ' + count.toLocaleString() + ' particles';
+      if (dbg) stat.textContent += ', motion ' + (calm ? 'reduced' : 'full') + ', party ' + mode + ', song ' + (amb.paused ? 'paused' : 'playing') + (amb.muted ? ' muted' : '') + ' at ' + amb.currentTime.toFixed(1) + ', show ' + showAmt.toFixed(2) + ', sparks ' + an + ', screen ' + Wd + 'x' + window.innerHeight + ' of ' + Ht + ', ' + gpu;
       acc = 0; frames = 0; statAt = now;
     }
   }
-  cinema = !calm;   // the stage is up, so party mode can open with the intro
+  // the stage is up, so party mode can open with the intro. Pressing the button is asking for the show, so a visitor who asked for reduced motion
+  // gets it too, without the flash, the shake and the lens warp. Everything that plays by itself stays calm for them.
+  cinema = true;
   requestAnimationFrame(frame);
 })();
 </script>

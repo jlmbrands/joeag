@@ -20,7 +20,7 @@ Press Party mode, top left, and the surface becomes a stage for the three minute
 
 Then the show. Pixel dancers rise out of the floor under the logo, and each eight-bar phrase is its own scene: a night sky with an aurora, the first drop with stage lights, a dance floor, fireworks and a mirror ball, a breakdown with lighters and a sunrise, then a second drop where a crowd joins in, and a bow before the song loops. The logo takes part: it lifts over the stage, snaps into big pixels on the beat, hops letter by letter and bursts on the drops.
 
-It only runs on the surface, and only from the button: nothing plays by itself. Pressing the button again stops it; the next press starts from the intro. Visitors who ask for reduced motion get the song without the intro or the show.
+It only runs on the surface, and only from the button: nothing plays by itself. Pressing the button again stops it; the next press starts from the intro. Pressing the button is asking for the show, so visitors who ask for reduced motion get it too, without the screen flash, the camera shake and the lens warp.
 
 All of it is in `src/index.src.html`, under the comments that start "The show" and "The intro":
 
@@ -31,7 +31,7 @@ All of it is in `src/index.src.html`, under the comments that start "The show" a
 - The intro is `drawIntro()` for the picture and `score()` for the sound, both on one timeline (`INTRO` is its length in seconds). The words on the cards are in `drawIntro()` and `drawTitle()`; `FONT` only has the letters they use, so a new word may need new letters.
 - Everything is drawn in the page's three colours (red, gold, white) on a pixel grid, through `put()`.
 
-Add `?fps` to the address to see the frame rate.
+Add `?fps` to the address to see the frame rate, and what party mode is doing on that device (motion setting, song, sparks, screen, graphics chip): enough to tell from one screenshot why a show is missing.
 
 ## The agent
 
