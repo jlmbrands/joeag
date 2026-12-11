@@ -93,6 +93,7 @@ public/
   vendor/three.min.js   Three.js r160, unmodified
 server.js          static files, the WebSocket relay, block edits and the guestbook on disk, /api/brief, /api/reset
 package.json       start script and Node version
+railway.json       the start command Railway uses
 data/edits.json    appears once someone places a block
 data/guestbook.json  appears once someone signs the book
 _unused/           earlier versions, kept in case
@@ -109,12 +110,12 @@ Open http://localhost:3000. Open it in two windows to see multiplayer.
 ## Deploy on Railway
 
 1. Push this folder to a GitHub repo (or `railway init` from inside it).
-2. New project from that repo. Railway detects `package.json` and runs `npm start`.
+2. New project from that repo. Railway detects `package.json`, and `railway.json` tells it to start the server with `node server.js`. Not `npm start`: npm does not pass Railway's stop signal on to the server, so the server could never shut down cleanly and each deploy was reported as a crash.
 3. Add the custom domain `joe.ag` under Settings, Networking. Point DNS at the CNAME Railway gives you.
 4. Optional but recommended: add a Volume mounted at `/data` and set the environment variable `DATA_DIR=/data`, so the blocks people place survive redeploys. Without it they reset on every deploy.
 5. Set `RESET_KEY` to a long random string. Then `https://joe.ag/api/reset?key=THAT` clears everything people built and reloads everyone's page. You will need this.
 
-The server reads `PORT` from the environment. WebSockets work on Railway without any extra configuration.
+The server reads `PORT` from the environment. WebSockets work on Railway without any extra configuration. When Railway stops it for a new deploy, it saves anything still waiting to be written and exits cleanly.
 
 ## What is in the town
 
