@@ -97,12 +97,16 @@ let st = { salt: '', day: '', site: { n: 0, usd: 0 }, used: {}, marks: {} };
 try { st = Object.assign(st, JSON.parse(fs.readFileSync(STATE, 'utf8')) || {}); } catch (e) { /* fresh */ }
 if (!st.salt) st.salt = crypto.randomBytes(16).toString('hex');
 let saveTimer = null;
+function write() {
+  clearTimeout(saveTimer); saveTimer = null;
+  try { fs.mkdirSync(DIR, { recursive: true }); fs.writeFileSync(STATE, JSON.stringify(st)); } catch (e) { console.error('ask: could not save state:', e.message); }
+}
 function save() {
   clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => {
-    try { fs.mkdirSync(DIR, { recursive: true }); fs.writeFileSync(STATE, JSON.stringify(st)); } catch (e) { console.error('ask: could not save state:', e.message); }
-  }, 800);
+  saveTimer = setTimeout(write, 800);
 }
+/* the server calls this as it shuts down, so a count or a strike from the last second is not lost */
+function flush() { if (saveTimer) write(); }
 function today() { return new Date().toLocaleDateString('en-CA', { timeZone: 'America/Chicago' }); }
 function roll() {
   const d = today();
@@ -396,4 +400,4 @@ function handle(req, res, pathname) {
   });
 }
 
-module.exports = { handle };
+module.exports = { handle, flush };

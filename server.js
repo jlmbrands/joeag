@@ -4,7 +4,8 @@
    - keeps the blocks people place in data/edits.json
    - /api/brief fetches the latest Morgan Brief headline (cached ten minutes)
    - /api/reset?key=... clears the edits (set RESET_KEY in the environment)
-   - /api/ask is the mind of Joseph: see ask.js for its rules and settings */
+   - /api/ask is the mind of Joseph: see ask.js for its rules and settings
+   - shuts down cleanly when the host stops it: pending writes are saved first */
 
 'use strict';
 
@@ -73,14 +74,16 @@ let saveTimer = null;
 function loadEdits() {
   try { edits = JSON.parse(fs.readFileSync(DATA, 'utf8')) || {}; } catch (e) { edits = {}; }
 }
+function writeEdits() {
+  clearTimeout(saveTimer); saveTimer = null;
+  try {
+    fs.mkdirSync(path.dirname(DATA), { recursive: true });
+    fs.writeFileSync(DATA, JSON.stringify(edits));
+  } catch (e) { console.error('could not save edits:', e.message); }
+}
 function saveEdits() {
   clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => {
-    try {
-      fs.mkdirSync(path.dirname(DATA), { recursive: true });
-      fs.writeFileSync(DATA, JSON.stringify(edits));
-    } catch (e) { console.error('could not save edits:', e.message); }
-  }, 1500);
+  saveTimer = setTimeout(writeEdits, 1500);
 }
 function applyEdit(x, y, z, id) {
   if (![x, y, z, id].every(Number.isInteger)) return false;
@@ -98,11 +101,13 @@ const STATS = path.join(path.dirname(DATA), 'stats.json');
 let stats = { fireworks: 0, blocks: 0, visits: 0, days: {} };
 try { stats = Object.assign(stats, JSON.parse(fs.readFileSync(STATS, 'utf8')) || {}); } catch (e) { /* fresh */ }
 let statsTimer = null;
+function writeStats() {
+  clearTimeout(statsTimer); statsTimer = null;
+  try { fs.mkdirSync(path.dirname(STATS), { recursive: true }); fs.writeFileSync(STATS, JSON.stringify(stats)); } catch (e) { /* best effort */ }
+}
 function saveStats() {
   clearTimeout(statsTimer);
-  statsTimer = setTimeout(() => {
-    try { fs.mkdirSync(path.dirname(STATS), { recursive: true }); fs.writeFileSync(STATS, JSON.stringify(stats)); } catch (e) { /* best effort */ }
-  }, 3000);
+  statsTimer = setTimeout(writeStats, 3000);
 }
 function today() { return new Date().toLocaleDateString('en-CA', { timeZone: 'America/Chicago' }); }
 function bump(key) { stats[key] = (stats[key] || 0) + 1; saveStats(); }
@@ -309,5 +314,25 @@ function handle(sock, me, msg) {
     default: break;
   }
 }
+
+/* ---------- stopping ---------- */
+
+/* Railway stops the running copy every time a new one goes live. Without this the process is killed where it stands: the stop is
+   reported as a crash, and whatever was waiting to be written is lost. So: write what is pending, hang up, and leave with a clean exit. */
+let stopping = false;
+function stop(signal) {
+  if (stopping) return;
+  stopping = true;
+  console.log(`joe.ag: ${signal}, shutting down`);
+  if (saveTimer) writeEdits();
+  if (statsTimer) writeStats();
+  ask.flush();
+  for (const [sock] of clients) { try { sock.write(Buffer.from([0x88, 0x00])); sock.destroySoon(); } catch (e) { /* gone */ } }   /* a websocket close frame, then hang up */
+  server.close(() => process.exit(0));
+  if (server.closeIdleConnections) server.closeIdleConnections();
+  setTimeout(() => process.exit(0), 2000).unref();   /* an answer still streaming gets two seconds to finish */
+}
+process.on('SIGTERM', () => stop('SIGTERM'));
+process.on('SIGINT', () => stop('SIGINT'));
 
 server.listen(PORT, () => { console.log(`joe.ag listening on :${PORT}`); });
