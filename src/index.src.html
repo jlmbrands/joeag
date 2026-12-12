@@ -122,7 +122,7 @@ a:hover{text-decoration-thickness:3px}
     </div>
   </noscript>
   <section class="panel" data-i="0">
-    <p>Scroll to enter the mind of Joseph.</p>
+    <h2 class="sr">Surface</h2>
   </section>
   <section class="panel" data-i="1">
     <h2 class="sr">Shipped</h2>
@@ -1286,7 +1286,7 @@ a:hover{text-decoration-thickness:3px}
     var near = Math.round(S);
     for (var i = 0; i < panels.length; i++) {
       var d = S - i, o = Math.max(0, 1 - Math.abs(d)*2.2);
-      panels[i].style.opacity = (i ? o : o*dim).toFixed(3);   // the scroll hint steps aside for the intro
+      panels[i].style.opacity = o.toFixed(3);
       panels[i].style.transform = 'translate3d(0,' + (-d*60).toFixed(1) + 'px,0)';
     }
     if (near !== cur) {
